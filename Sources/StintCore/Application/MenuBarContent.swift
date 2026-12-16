@@ -49,7 +49,7 @@ public struct MenuBarContent: Sendable, Hashable {
       progress = nil
       blockKind = nil
     case .countdown(let countdown):
-      symbolName = countdown.block.kind == .focus ? "brain.head.profile" : "cup.and.saucer"
+      symbolName = Self.symbolName(for: countdown.block.kind)
       text = settings.showsBlockName ? "\(countdown.block.name) \(time)" : time
       progress = Self.quantized(countdown.progress)
       blockKind = countdown.block.kind
@@ -60,5 +60,15 @@ public struct MenuBarContent: Sendable, Hashable {
   private static func quantized(_ progress: Double) -> Double {
     let steps = Double(progressSteps)
     return (min(max(progress, 0), 1) * steps).rounded(.down) / steps
+  }
+}
+
+extension MenuBarContent {
+  static func symbolName(for kind: BlockKind) -> String {
+    switch kind {
+    case .focus: "brain.head.profile"
+    case .rest: "cup.and.saucer"
+    case .timer: "timer"
+    }
   }
 }

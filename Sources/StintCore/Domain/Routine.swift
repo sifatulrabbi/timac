@@ -52,7 +52,7 @@ public struct Routine: Codable, Sendable, Hashable, Identifiable {
 }
 
 extension Routine {
-  public static func timer(duration: TimeInterval, name: String = "Timer", kind: BlockKind = .rest) -> Routine {
+  public static func timer(duration: TimeInterval, name: String = "Timer", kind: BlockKind = .timer) -> Routine {
     Routine(name: name, blocks: [Block(name: name, kind: kind, duration: duration)])
   }
 

@@ -3,12 +3,14 @@ import Foundation
 public enum EntryKind: String, Codable, Sendable, Hashable {
   case focus
   case rest
+  case timer
   case stopwatch
 
   init(_ kind: BlockKind) {
     switch kind {
     case .focus: self = .focus
     case .rest: self = .rest
+    case .timer: self = .timer
     }
   }
 }

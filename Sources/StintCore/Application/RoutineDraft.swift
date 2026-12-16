@@ -86,6 +86,7 @@ public struct RoutineDraft: Sendable, Hashable {
     switch kind {
     case .focus: "Focus"
     case .rest: "Break"
+    case .timer: "Timer"
     }
   }
 }

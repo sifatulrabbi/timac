@@ -319,6 +319,17 @@ struct TodayFocusTests {
     #expect(controller.todayFocus == 60)
   }
 
+  @Test func everyWayToStartAPlainTimerLogsATimerEntryThatIsNotFocus() async {
+    let harness = Harness()
+    let controller = await harness.launch()
+    controller.startTimer(duration: 30, name: "Tea")
+
+    await harness.tick(controller, after: 30)
+
+    #expect(harness.history.entries.map(\.kind) == [.timer])
+    #expect(controller.todayFocus == 0)
+  }
+
   @Test func totalStartsOverAtMidnight() async {
     let midnight = Harness.utc.startOfDay(for: t0) + 86_400
     let harness = Harness(at: midnight - 30)

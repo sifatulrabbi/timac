@@ -140,6 +140,16 @@ enum MenuBarGlyph {
       arc.lineWidth = 2.5
       arc.lineCapStyle = .butt
       arc.stroke()
+    case .timer:
+      let ring = NSBezierPath(ovalIn: NSRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+      ring.lineWidth = 1
+      ring.stroke()
+      guard progress > 0 else { return }
+      let arc = NSBezierPath()
+      arc.appendArc(withCenter: center, radius: radius - 1.25, startAngle: startAngle, endAngle: endAngle, clockwise: true)
+      arc.lineWidth = 2.5
+      arc.lineCapStyle = .butt
+      arc.stroke()
     }
   }
 }

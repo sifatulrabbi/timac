@@ -3,6 +3,7 @@ import Foundation
 public enum BlockKind: String, Codable, Sendable, Hashable, CaseIterable {
   case focus
   case rest
+  case timer
 }
 
 public struct Block: Codable, Sendable, Hashable, Identifiable {

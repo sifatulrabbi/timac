@@ -96,7 +96,7 @@ struct MenuBarContentTests {
   }
 
   @Test func restBlockReportsItsKindAndStopwatchAndIdleHaveNoProgress() {
-    let rest = started(.timer(duration: 60))
+    let rest = started(routine([block("Break", .rest, 60)]))
 
     #expect(MenuBarContent(snapshot: rest.snapshot(at: t0), settings: defaults).blockKind == .rest)
     #expect(MenuBarContent(snapshot: startedStopwatch().snapshot(at: t0 + 5), settings: defaults).progress == nil)
@@ -104,8 +104,15 @@ struct MenuBarContentTests {
     #expect(MenuBarContent.idle.progress == nil)
   }
 
+  @Test func plainTimerReportsTheTimerKindAndSymbol() {
+    let tea = MenuBarContent(snapshot: started(.timer(duration: 60, name: "Tea")).snapshot(at: t0), settings: defaults)
+
+    #expect(tea.blockKind == .timer)
+    #expect(tea.symbolName == "timer")
+  }
+
   @Test func restBlockAndStopwatchHaveTheirOwnSymbols() {
-    let rest = started(.timer(duration: 60))
+    let rest = started(routine([block("Break", .rest, 60)]))
     let stopwatch = startedStopwatch()
 
     #expect(MenuBarContent(snapshot: rest.snapshot(at: t0), settings: defaults).symbolName == "cup.and.saucer")

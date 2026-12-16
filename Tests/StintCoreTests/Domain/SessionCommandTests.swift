@@ -256,7 +256,10 @@ struct RoutineFactoryTests {
     let deepWork = Routine.focusBlock(duration: 7_200)
 
     #expect(deepWork.blocks.map(\.kind) == [.focus])
-    #expect(Routine.timer(duration: 600).blocks.map(\.kind) == [.rest])
+  }
+
+  @Test func aPlainTimerIsNeitherFocusNorRest() {
+    #expect(Routine.timer(duration: 600).blocks.map(\.kind) == [.timer])
   }
 
   @Test func totalDurationCoversEveryCycleAndIsUnknownForever() {

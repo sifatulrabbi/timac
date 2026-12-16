@@ -115,10 +115,11 @@ private struct ActiveSessionView: View {
           Text(countdown.block.name)
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(Theme.ink(countdown.block.kind))
-          Text(Theme.kindName(countdown.block.kind).lowercased())
-            .font(.system(size: 12))
-            .foregroundStyle(.tertiary)
-            .opacity(countdown.block.name.caseInsensitiveCompare(Theme.kindName(countdown.block.kind)) == .orderedSame ? 0 : 1)
+          if let tag = Theme.kindTag(for: countdown.block) {
+            Text(tag)
+              .font(.system(size: 12))
+              .foregroundStyle(.tertiary)
+          }
         }
       }
     } else {

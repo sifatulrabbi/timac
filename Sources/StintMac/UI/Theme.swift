@@ -9,22 +9,47 @@ enum Theme {
   static let duskInk = adaptive(light: 0x3F4EC4, dark: 0xB3BDFF)
   static let onLamp = adaptive(light: 0x2B1A00, dark: 0x2B1A00)
   static let onDusk = adaptive(light: 0xFFFFFF, dark: 0x111842)
+  static let slate = adaptive(light: 0x77726B, dark: 0xB4AFA8)
+  static let slateInk = adaptive(light: 0x55514B, dark: 0xDAD5CD)
+  static let onSlate = adaptive(light: 0xFFFFFF, dark: 0x22201D)
   static let track = Color.primary.opacity(0.09)
 
   static func fill(_ kind: BlockKind) -> Color {
-    kind == .focus ? lamp : dusk
+    switch kind {
+    case .focus: lamp
+    case .rest: dusk
+    case .timer: slate
+    }
   }
 
   static func ink(_ kind: BlockKind) -> Color {
-    kind == .focus ? lampInk : duskInk
+    switch kind {
+    case .focus: lampInk
+    case .rest: duskInk
+    case .timer: slateInk
+    }
   }
 
   static func onFill(_ kind: BlockKind) -> Color {
-    kind == .focus ? onLamp : onDusk
+    switch kind {
+    case .focus: onLamp
+    case .rest: onDusk
+    case .timer: onSlate
+    }
   }
 
   static func kindName(_ kind: BlockKind) -> String {
-    kind == .focus ? "Focus" : "Rest"
+    switch kind {
+    case .focus: "Focus"
+    case .rest: "Rest"
+    case .timer: "Timer"
+    }
+  }
+
+  static func kindTag(for block: Block) -> String? {
+    guard block.kind != .timer else { return nil }
+    let word = kindName(block.kind)
+    return block.name.caseInsensitiveCompare(word) == .orderedSame ? nil : word.lowercased()
   }
 
   private static func adaptive(light: UInt32, dark: UInt32) -> Color {
@@ -87,6 +112,16 @@ enum KindPaint {
       var stripeContext = context
       stripeContext.clip(to: shape)
       stripeContext.stroke(hatch(in: rect), with: .color(color.opacity(stripes)), lineWidth: 1.4)
+    case .timer:
+      let (base, edge): (Double, Double) = switch emphasis {
+      case .full: (0.3, 1)
+      case .muted: (0.18, 0.6)
+      case .faint: (0.1, 0.35)
+      }
+      context.fill(shape, with: .color(color.opacity(base)))
+      var edgeContext = context
+      edgeContext.clip(to: shape)
+      edgeContext.stroke(shape, with: .color(color.opacity(edge)), lineWidth: 2.5)
     }
   }
 

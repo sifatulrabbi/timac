@@ -40,6 +40,11 @@ enum Scenarios {
       fixture.controller.pause()
       fixture.advance(by: 300)
     },
+    popover("popover-paused-timer") { fixture in
+      fixture.controller.startTimer(duration: 3 * 86_400)
+      fixture.advance(by: 4 * 3600)
+      fixture.controller.pause()
+    },
     popover("popover-awaiting-user", focusEarlierToday: 2 * 3600) { fixture in
       var routine = Routine.deepWorkDay()
       routine.autoAdvance = false
@@ -57,6 +62,10 @@ enum Scenarios {
     popover("popover-finished", focusEarlierToday: 4 * 3600 + 25 * 60) { fixture in
       fixture.controller.startFocusBlock(duration: 90 * 60, name: "Deep Work")
       fixture.advance(by: 90 * 60 + 5)
+    },
+    popover("popover-finished-timer", focusEarlierToday: 50 * 60) { fixture in
+      fixture.controller.startTimer(duration: 10 * 60, name: "Tea")
+      fixture.advance(by: 10 * 60 + 5)
     },
     popover("popover-notifications-denied", authorization: .denied) { _ in },
     window("window-routine-editor") { fixture in
@@ -117,6 +126,7 @@ private struct GlyphSheet: View {
     VStack(alignment: .leading, spacing: 10) {
       row(.focus)
       row(.rest)
+      row(.timer)
       HStack(spacing: 14) {
         glyph(MenuBarContent.idle)
         glyph(MenuBarContent(symbolName: "stopwatch", text: "12:04", isDimmed: false))

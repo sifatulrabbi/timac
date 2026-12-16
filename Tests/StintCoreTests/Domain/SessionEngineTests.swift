@@ -13,7 +13,7 @@ struct WallClockTests {
 
     #expect(events == [
       .blockEnded(TimeEntry(
-        sessionID: session.id, routineName: "Tea", blockName: "Tea", kind: .rest,
+        sessionID: session.id, routineName: "Tea", blockName: "Tea", kind: .timer,
         start: t0, end: t0 + 600, activeDuration: 600, outcome: .completed)),
       .finished(completed: true),
     ])
