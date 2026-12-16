@@ -232,3 +232,23 @@ struct DisplayRoundingTests {
     #expect(session.snapshot(at: t0 + 2).timeUntilClockChanges == nil)
   }
 }
+
+@Suite("Routine shape in the snapshot")
+struct RoutineShapeSnapshotTests {
+  @Test func countdownCarriesEveryBlockOfTheRoundSoTheShapeCanBeDrawn() {
+    let blocks = [block("Deep Work", 7_200), block("Break", .rest, 1_200), block("Deep Work", 7_200)]
+    var session = started(routine(blocks))
+    _ = session.advance(to: t0 + 7_200)
+
+    let countdown = session.countdown(at: t0 + 7_200)
+
+    #expect(countdown?.blocks == blocks)
+    #expect(countdown?.position.blockIndex == 1)
+  }
+
+  @Test func singleTimerIsAShapeOfOneBlock() {
+    let session = started(.timer(duration: 600, name: "Tea"))
+
+    #expect(session.countdown(at: t0)?.blocks.map(\.name) == ["Tea"])
+  }
+}

@@ -152,11 +152,7 @@ public final class TimerController {
   }
 
   public func moveRoutines(fromOffsets source: IndexSet, toOffset destination: Int) {
-    let moving = source.map { routines[$0] }
-    let insertionIndex = destination - source.count(in: 0..<destination)
-    var remaining = routines.enumerated().filter { !source.contains($0.offset) }.map(\.element)
-    remaining.insert(contentsOf: moving, at: insertionIndex)
-    routines = remaining
+    routines = routines.moving(fromOffsets: source, toOffset: destination)
     routineStore.save(routines)
   }
 

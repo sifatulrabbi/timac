@@ -322,6 +322,7 @@ extension Session {
       let elapsed = elapsed(at: instant)
       return SessionSnapshot.Countdown(
         block: block,
+        blocks: routine.blocks,
         remaining: allotted - elapsed,
         progress: allotted > 0 ? elapsed / allotted : 1,
         endsAt: endsAt,

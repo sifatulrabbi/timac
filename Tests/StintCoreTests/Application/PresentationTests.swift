@@ -74,7 +74,34 @@ struct MenuBarContentTests {
 
     let content = MenuBarContent(snapshot: session.snapshot(at: t0 + 0.5), settings: defaults)
 
-    #expect(content == MenuBarContent(symbolName: "brain.head.profile", text: "25:00", isDimmed: false))
+    #expect(content == MenuBarContent(symbolName: "brain.head.profile", text: "25:00", isDimmed: false, progress: 0, blockKind: .focus))
+  }
+
+  @Test func countdownReportsBlockProgressForTheGlyph() {
+    let session = started(.focusBlock(duration: 1_200))
+
+    #expect(MenuBarContent(snapshot: session.snapshot(at: t0 + 600), settings: defaults).progress == 0.5)
+    #expect(MenuBarContent(snapshot: session.snapshot(at: t0 + 1_199), settings: defaults).progress! < 1)
+  }
+
+  @Test func progressMovesInWholeStepsSoTheGlyphRedrawsOnlyWhenItVisiblyChanges() {
+    let session = started(.focusBlock(duration: 6_000))
+    let step = 1 / Double(MenuBarContent.progressSteps)
+
+    let early = MenuBarContent(snapshot: session.snapshot(at: t0 + 10), settings: defaults)
+    let later = MenuBarContent(snapshot: session.snapshot(at: t0 + 150), settings: defaults)
+
+    #expect(early.progress == 0)
+    #expect(later.progress == step)
+  }
+
+  @Test func restBlockReportsItsKindAndStopwatchAndIdleHaveNoProgress() {
+    let rest = started(.timer(duration: 60))
+
+    #expect(MenuBarContent(snapshot: rest.snapshot(at: t0), settings: defaults).blockKind == .rest)
+    #expect(MenuBarContent(snapshot: startedStopwatch().snapshot(at: t0 + 5), settings: defaults).progress == nil)
+    #expect(MenuBarContent(snapshot: startedStopwatch().snapshot(at: t0 + 5), settings: defaults).blockKind == nil)
+    #expect(MenuBarContent.idle.progress == nil)
   }
 
   @Test func restBlockAndStopwatchHaveTheirOwnSymbols() {

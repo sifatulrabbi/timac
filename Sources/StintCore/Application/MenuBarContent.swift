@@ -21,11 +21,17 @@ public struct MenuBarContent: Sendable, Hashable {
   public let symbolName: String
   public let text: String?
   public let isDimmed: Bool
+  public let progress: Double?
+  public let blockKind: BlockKind?
 
-  public init(symbolName: String, text: String?, isDimmed: Bool) {
+  public static let progressSteps = 60
+
+  public init(symbolName: String, text: String?, isDimmed: Bool, progress: Double? = nil, blockKind: BlockKind? = nil) {
     self.symbolName = symbolName
     self.text = text
     self.isDimmed = isDimmed
+    self.progress = progress
+    self.blockKind = blockKind
   }
 
   public static let idle = MenuBarContent(symbolName: "timer", text: nil, isDimmed: false)
@@ -40,10 +46,19 @@ public struct MenuBarContent: Sendable, Hashable {
     case .stopwatch:
       symbolName = "stopwatch"
       text = time
+      progress = nil
+      blockKind = nil
     case .countdown(let countdown):
       symbolName = countdown.block.kind == .focus ? "brain.head.profile" : "cup.and.saucer"
       text = settings.showsBlockName ? "\(countdown.block.name) \(time)" : time
+      progress = Self.quantized(countdown.progress)
+      blockKind = countdown.block.kind
     }
     isDimmed = snapshot.status != .running
+  }
+
+  private static func quantized(_ progress: Double) -> Double {
+    let steps = Double(progressSteps)
+    return (min(max(progress, 0), 1) * steps).rounded(.down) / steps
   }
 }

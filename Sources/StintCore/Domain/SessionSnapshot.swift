@@ -58,6 +58,7 @@ public struct Lap: Sendable, Hashable {
 public struct SessionSnapshot: Sendable, Hashable {
   public struct Countdown: Sendable, Hashable {
     public let block: Block
+    public let blocks: [Block]
     public let remaining: TimeInterval
     public let progress: Double
     public let endsAt: Date?
