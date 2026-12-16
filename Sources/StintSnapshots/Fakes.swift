@@ -65,9 +65,12 @@ struct Fixture {
       focusEarlierToday > 0
       ? [
         TimeEntry(
-          sessionID: UUID(), routineName: "Focus", blockName: "Focus", kind: .focus,
-          start: Self.morning - focusEarlierToday - 60, end: Self.morning - 60,
-          activeDuration: focusEarlierToday, outcome: .completed)
+          BlockRun(
+            sessionID: UUID(), routineName: "Focus", blockName: "Focus", kind: .focus,
+            start: Self.morning - focusEarlierToday - 60, end: Self.morning - 60,
+            activeIntervals: [DateInterval(start: Self.morning - focusEarlierToday - 60, end: Self.morning - 60)],
+            outcome: .completed),
+          utcOffsetSeconds: 0)
       ] : []
     controller = TimerController(
       clock: clock,

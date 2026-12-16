@@ -50,7 +50,7 @@ extension Session {
 }
 
 extension Array where Element == SessionEvent {
-  var entries: [TimeEntry] {
+  var entries: [BlockRun] {
     compactMap { event in
       if case .blockEnded(let entry) = event { return entry }
       return nil

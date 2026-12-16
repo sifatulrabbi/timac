@@ -10,9 +10,9 @@ public final class TimerController {
   public private(set) var lastFinished: SessionSummary?
   private var session: Session?
   private var now: Date
-  private var focusLoggedToday: TimeInterval = 0
+  private var focusLoggedToday: [String: TimeInterval] = [:]
 
-  @ObservationIgnored private var focusDay: Date
+  @ObservationIgnored private var today: DateInterval
   @ObservationIgnored private var syncedNotifications: [PlannedNotification]?
   @ObservationIgnored private var pendingWork: Task<Void, Never>?
 
@@ -46,7 +46,7 @@ public final class TimerController {
 
     let launchedAt = clock.now()
     now = launchedAt
-    focusDay = calendar.startOfDay(for: launchedAt)
+    today = Self.day(containing: launchedAt, in: calendar)
     settings = settingsStore.load().value ?? Settings()
     switch routineStore.load() {
     case .found(let saved):
@@ -57,7 +57,7 @@ public final class TimerController {
     case .unreadable:
       routines = Self.seedRoutines
     }
-    focusLoggedToday = loggedFocus(on: focusDay)
+    focusLoggedToday = loggedFocus(during: today)
 
     if var restored = sessionStore.load().value {
       let eventsWhileAway = restored.advance(to: launchedAt)
@@ -78,8 +78,12 @@ public final class TimerController {
   }
 
   public var todayFocus: TimeInterval {
-    guard let snapshot, snapshot.countdown?.block.kind == .focus else { return focusLoggedToday }
-    return focusLoggedToday + snapshot.elapsed
+    let logged = focusLoggedToday.values.reduce(0, +)
+    guard let session, let countdown = snapshot?.countdown, countdown.block.kind == .focus else { return logged }
+    let runningID = BlockRun.id(
+      sessionID: session.id, cycleIndex: countdown.position.cycleIndex, blockIndex: countdown.position.blockIndex)
+    guard focusLoggedToday[runningID] == nil else { return logged }
+    return logged + session.activeIntervals(at: now).activeDuration(within: today)
   }
 
   public func tick() {
@@ -211,27 +215,36 @@ public final class TimerController {
   }
 
   private func log(_ events: [SessionEvent]) {
-    for case .blockEnded(let entry) in events {
+    for case .blockEnded(let run) in events {
+      let entry = TimeEntry(run, utcOffsetSeconds: calendar.timeZone.secondsFromGMT(for: run.end))
       history.append(entry)
-      if entry.kind == .focus, calendar.isDate(entry.end, inSameDayAs: focusDay) {
-        focusLoggedToday += entry.activeDuration
-      }
+      Self.count(entry, toward: &focusLoggedToday, during: today)
     }
   }
 
   private func readClock() {
     now = clock.now()
-    let today = calendar.startOfDay(for: now)
-    guard today != focusDay else { return }
-    focusDay = today
-    focusLoggedToday = loggedFocus(on: today)
+    guard !today.contains(now) else { return }
+    today = Self.day(containing: now, in: calendar)
+    focusLoggedToday = loggedFocus(during: today)
   }
 
-  private func loggedFocus(on day: Date) -> TimeInterval {
-    let nextDay = calendar.date(byAdding: .day, value: 1, to: day) ?? day + 86_400
-    return history.entries(endingIn: DateInterval(start: day, end: nextDay))
-      .filter { $0.kind == .focus }
-      .reduce(0) { $0 + $1.activeDuration }
+  private func loggedFocus(during day: DateInterval) -> [String: TimeInterval] {
+    var focus: [String: TimeInterval] = [:]
+    for entry in history.entries(endingIn: day) {
+      Self.count(entry, toward: &focus, during: day)
+    }
+    return focus
+  }
+
+  private static func count(_ entry: TimeEntry, toward focus: inout [String: TimeInterval], during day: DateInterval) {
+    guard entry.kind == .focus, focus[entry.id] == nil else { return }
+    let share = entry.activeIntervals.activeDuration(within: day)
+    if share > 0 { focus[entry.id] = share }
+  }
+
+  private static func day(containing instant: Date, in calendar: Calendar) -> DateInterval {
+    calendar.dateInterval(of: .day, for: instant) ?? DateInterval(start: calendar.startOfDay(for: instant), duration: 86_400)
   }
 
   private func syncNotifications(force: Bool = false) {

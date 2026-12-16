@@ -57,12 +57,26 @@ final class InMemoryStore<Value>: ValueStore {
 }
 
 @MainActor
+final class SaveThatNeverLands<Value>: ValueStore {
+  let value: Value?
+
+  init(_ value: Value?) { self.value = value }
+
+  func load() -> Stored<Value> { value.map(Stored.found) ?? .missing }
+
+  func save(_ value: Value?) {}
+}
+
+@MainActor
 final class InMemoryHistory: HistoryStore {
   var entries: [TimeEntry]
 
   init(_ entries: [TimeEntry] = []) { self.entries = entries }
 
-  func append(_ entry: TimeEntry) { entries.append(entry) }
+  func append(_ entry: TimeEntry) {
+    guard !entries.contains(where: { $0.id == entry.id }) else { return }
+    entries.append(entry)
+  }
 
   func entries(endingIn interval: DateInterval) -> [TimeEntry] {
     entries.filter { interval.start <= $0.end && $0.end < interval.end }
@@ -91,6 +105,7 @@ struct Harness {
   let settingsStore: InMemoryStore<Settings>
   let history: InMemoryHistory
   let chime = FakeChime()
+  let calendar: Calendar
 
   init(
     at instant: Date = t0,
@@ -98,7 +113,8 @@ struct Harness {
     session: Session? = nil,
     routines: [Routine]? = [],
     routinesAreUnreadable: Bool = false,
-    history: [TimeEntry] = []
+    history: [TimeEntry] = [],
+    calendar: Calendar = Harness.utc
   ) {
     clock = FakeClock(instant)
     notifications = FakeNotifications(status: authorization)
@@ -107,13 +123,14 @@ struct Harness {
     routineStore.isUnreadable = routinesAreUnreadable
     settingsStore = InMemoryStore()
     self.history = InMemoryHistory(history)
+    self.calendar = calendar
   }
 
   func launch() async -> TimerController {
     let controller = TimerController(
       clock: clock, notifications: notifications,
       sessionStore: sessionStore, routineStore: routineStore, settingsStore: settingsStore,
-      history: history, chime: chime, calendar: Self.utc)
+      history: history, chime: chime, calendar: calendar)
     await controller.settle()
     return controller
   }

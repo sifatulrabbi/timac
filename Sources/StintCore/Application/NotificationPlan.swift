@@ -22,7 +22,7 @@ public enum NotificationPlan {
     let position = countdown.position
     return [
       PlannedNotification(
-        id: "\(snapshot.sessionID.uuidString)-\(position.cycleIndex)-\(position.blockIndex)",
+        id: BlockRun.id(sessionID: snapshot.sessionID, cycleIndex: position.cycleIndex, blockIndex: position.blockIndex),
         fireDate: fireDate,
         title: "\(countdown.block.name) done",
         body: body(for: countdown)),

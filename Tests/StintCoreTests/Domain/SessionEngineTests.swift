@@ -12,9 +12,10 @@ struct WallClockTests {
     let events = session.advance(to: t0 + 630)
 
     #expect(events == [
-      .blockEnded(TimeEntry(
-        sessionID: session.id, routineName: "Tea", blockName: "Tea", kind: .timer,
-        start: t0, end: t0 + 600, activeDuration: 600, outcome: .completed)),
+      .blockEnded(BlockRun(
+        sessionID: session.id, routineID: tea.id, routineName: "Tea", blockID: tea.blocks[0].id, blockName: "Tea",
+        kind: .timer, plannedDuration: 600,
+        start: t0, end: t0 + 600, activeIntervals: [DateInterval(start: t0, end: t0 + 600)], outcome: .completed)),
       .finished(completed: true),
     ])
     #expect(session.isFinished)

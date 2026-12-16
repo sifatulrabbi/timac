@@ -10,8 +10,25 @@ struct JSONLinesHistoryStoreTests {
 
   func entry(_ name: String, endingAt end: Date, kind: EntryKind = .focus) -> TimeEntry {
     TimeEntry(
-      sessionID: UUID(), routineName: "Deep Work Day", blockName: name, kind: kind,
-      start: end - 60, end: end, activeDuration: 60, outcome: .completed)
+      BlockRun(
+        sessionID: UUID(), routineID: UUID(), routineName: "Deep Work Day", blockID: UUID(), blockName: name,
+        kind: kind, plannedDuration: 60, start: end - 60, end: end,
+        activeIntervals: [DateInterval(start: end - 60, end: end)], outcome: .completed),
+      utcOffsetSeconds: 3_600)
+  }
+
+  @Test func theSameEntryAppendedTwiceIsReadOnce() {
+    let history = JSONLinesHistoryStore(file: directory.file("history.jsonl"))
+    let once = entry("Once", endingAt: t0)
+    var replayed = once
+    replayed.utcOffsetSeconds = 0
+    history.append(once)
+    history.append(entry("Other", endingAt: t0 + 1))
+    history.append(replayed)
+
+    let found = history.entries(endingIn: DateInterval(start: t0 - 10, end: t0 + 10))
+    #expect(found.map(\.blockName) == ["Once", "Other"])
+    #expect(found.first == once)
   }
 
   @Test func missingFileHasNoEntries() {

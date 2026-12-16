@@ -50,7 +50,7 @@ public struct Session: Codable, Sendable, Hashable, Identifiable {
     let returnsFromAway = instant.timeIntervalSince(lastAdvancedAt) > Self.awayThreshold
     var events: [SessionEvent] = []
     while let end = progress.completionInstant(by: instant) {
-      events.append(.blockEnded(progress.entry(sessionID: id, endedAt: end, outcome: .completed)!))
+      events.append(.blockEnded(progress.endedRun(sessionID: id, endedAt: end, outcome: .completed)!))
       guard progress.moveToNextBlock() else {
         events.append(finish(completed: true))
         break
@@ -105,12 +105,12 @@ public struct Session: Codable, Sendable, Hashable, Identifiable {
     perform(at: instant) { session in
       guard case .sequence(var progress) = session.mode else { return [] }
       var events: [SessionEvent] = []
-      if let entry = progress.entry(sessionID: session.id, endedAt: instant, outcome: .skipped) {
-        events.append(.blockEnded(entry))
+      if let run = progress.endedRun(sessionID: session.id, endedAt: instant, outcome: .skipped) {
+        events.append(.blockEnded(run))
       }
       let wasRunning = progress.run?.isRunning == true
       guard progress.moveToNextBlock() else {
-        events.append(session.finish(completed: true))
+        events.append(session.finish(completed: false))
         return events
       }
       if wasRunning { progress.run = ActiveTime(startingAt: instant) }
@@ -124,10 +124,10 @@ public struct Session: Codable, Sendable, Hashable, Identifiable {
       var events: [SessionEvent] = []
       switch session.mode {
       case .stopwatch(let progress):
-        events.append(.blockEnded(progress.entry(sessionID: session.id, endedAt: instant)))
+        events.append(.blockEnded(progress.endedRun(sessionID: session.id, endedAt: instant)))
       case .sequence(let progress):
-        if let entry = progress.entry(sessionID: session.id, endedAt: instant, outcome: .stopped) {
-          events.append(.blockEnded(entry))
+        if let run = progress.endedRun(sessionID: session.id, endedAt: instant, outcome: .stopped) {
+          events.append(.blockEnded(run))
         }
       }
       events.append(session.finish(completed: false))
@@ -153,6 +153,13 @@ public struct Session: Codable, Sendable, Hashable, Identifiable {
       progress.laps.append(max(progress.run.active(at: instant), progress.laps.last ?? 0))
       session.mode = .stopwatch(progress)
       return []
+    }
+  }
+
+  public func activeIntervals(at instant: Date) -> [DateInterval] {
+    switch mode {
+    case .stopwatch(let progress): progress.run.intervals(closingAt: instant)
+    case .sequence(let progress): progress.run?.intervals(closingAt: instant) ?? []
     }
   }
 
@@ -209,8 +216,8 @@ extension Session {
 
   struct ActiveTime: Codable, Sendable, Hashable {
     let startedAt: Date
-    var activeBeforeRunning: TimeInterval = 0
-    var runningSince: Date?
+    private var closed: [CodableInterval] = []
+    private(set) var runningSince: Date?
 
     init(startingAt instant: Date) {
       startedAt = instant
@@ -219,9 +226,20 @@ extension Session {
 
     var isRunning: Bool { runningSince != nil }
 
+    var activeBeforeRunning: TimeInterval {
+      closed.reduce(0) { $0 + $1.interval.duration }
+    }
+
     func active(at instant: Date) -> TimeInterval {
-      guard let runningSince else { return activeBeforeRunning }
-      return activeBeforeRunning + max(0, instant.timeIntervalSince(runningSince))
+      intervals(closingAt: instant).reduce(0) { $0 + $1.duration }
+    }
+
+    func intervals(closingAt instant: Date) -> [DateInterval] {
+      var intervals = closed.map(\.interval)
+      if let runningSince, instant > runningSince {
+        intervals.append(DateInterval(start: runningSince, end: instant))
+      }
+      return intervals
     }
 
     func endStamp(_ instant: Date) -> Date {
@@ -229,9 +247,11 @@ extension Session {
     }
 
     mutating func pause(at instant: Date) {
-      guard isRunning else { return }
-      activeBeforeRunning = active(at: instant)
-      runningSince = nil
+      guard let runningSince else { return }
+      if instant > runningSince {
+        closed.append(CodableInterval(DateInterval(start: runningSince, end: instant)))
+      }
+      self.runningSince = nil
     }
 
     mutating func resume(at instant: Date) {
@@ -254,10 +274,10 @@ extension Session {
       }
     }
 
-    func entry(sessionID: UUID, endedAt instant: Date) -> TimeEntry {
-      TimeEntry(
-        sessionID: sessionID, routineName: nil, blockName: Session.stopwatchTitle, kind: .stopwatch,
-        start: run.startedAt, end: run.endStamp(instant), activeDuration: run.active(at: instant),
+    func endedRun(sessionID: UUID, endedAt instant: Date) -> BlockRun {
+      BlockRun(
+        sessionID: sessionID, blockName: Session.stopwatchTitle, kind: .stopwatch,
+        start: run.startedAt, end: run.endStamp(instant), activeIntervals: run.intervals(closingAt: instant),
         outcome: .stopped)
     }
   }
@@ -311,13 +331,13 @@ extension Session {
       return true
     }
 
-    func entry(sessionID: UUID, endedAt instant: Date, outcome: BlockOutcome) -> TimeEntry? {
+    func endedRun(sessionID: UUID, endedAt instant: Date, outcome: BlockOutcome) -> BlockRun? {
       guard let run else { return nil }
-      return TimeEntry(
-        sessionID: sessionID, routineName: routine.name, blockName: block.name, kind: EntryKind(block.kind),
-        start: run.startedAt, end: run.endStamp(instant),
-        activeDuration: outcome == .completed ? allotted : elapsed(at: instant),
-        outcome: outcome)
+      return BlockRun(
+        sessionID: sessionID, routineID: routine.id, routineName: routine.name, blockID: block.id,
+        blockName: block.name, blockIndex: blockIndex, cycleIndex: cycleIndex, kind: EntryKind(block.kind),
+        plannedDuration: block.duration, start: run.startedAt, end: run.endStamp(instant),
+        activeIntervals: run.intervals(closingAt: instant), outcome: outcome)
     }
 
     func countdown(at instant: Date) -> SessionSnapshot.Countdown {

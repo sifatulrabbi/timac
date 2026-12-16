@@ -38,8 +38,10 @@ final class JSONLinesHistoryStore: HistoryStore {
   func entries(endingIn interval: DateInterval) -> [TimeEntry] {
     guard let data = try? Data(contentsOf: file) else { return [] }
     let decoder = StintJSON.decoder()
+    var seen = Set<String>()
     return data.split(separator: Self.newline)
       .compactMap { try? decoder.decode(TimeEntry.self, from: Data($0)) }
+      .filter { seen.insert($0.id).inserted }
       .filter { interval.start <= $0.end && $0.end < interval.end }
   }
 }

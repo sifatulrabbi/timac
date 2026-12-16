@@ -76,13 +76,27 @@ struct SessionCommandTests {
     #expect(session.status(at: t0 + 20) == .awaitingUser)
   }
 
-  @Test func skippingTheLastBlockFinishesTheSession() {
+  @Test func skippingTheLastBlockFinishesTheSessionWithoutCompletingIt() {
     var session = started(.timer(duration: 600))
 
     let events = session.skip(at: t0 + 10)
 
-    #expect(events.last == .finished(completed: true))
+    #expect(events.last == .finished(completed: false))
     #expect(session.isFinished)
+  }
+
+  @Test func skippingTheLastBlockOfARoutineThatRanEveryOtherBlockIsStillNotCompleted() {
+    var session = started(routine([block("A", 10), block("B", 10)]))
+    _ = session.advance(to: t0 + 10)
+
+    #expect(session.skip(at: t0 + 12).last == .finished(completed: false))
+  }
+
+  @Test func finishingTheLastBlockNaturallyCompletesTheSession() {
+    var session = started(routine([block("A", 10), block("B", 10)]))
+    _ = session.skip(at: t0 + 5)
+
+    #expect(session.advance(to: t0 + 15).last == .finished(completed: true))
   }
 
   @Test func stopLogsTheBlockAsStoppedPartwayAndFinishes() {
@@ -93,9 +107,11 @@ struct SessionCommandTests {
     let events = session.stop(at: t0 + 250)
 
     #expect(events == [
-      .blockEnded(TimeEntry(
-        sessionID: session.id, routineName: "Day", blockName: "Work", kind: .focus,
-        start: t0, end: t0 + 250, activeDuration: 150, outcome: .stopped)),
+      .blockEnded(BlockRun(
+        sessionID: session.id, routineID: workDay.id, routineName: "Day", blockID: workDay.blocks[0].id,
+        blockName: "Work", kind: .focus, plannedDuration: 600, start: t0, end: t0 + 250,
+        activeIntervals: [DateInterval(start: t0, end: t0 + 100), DateInterval(start: t0 + 200, end: t0 + 250)],
+        outcome: .stopped)),
       .finished(completed: false),
     ])
   }
@@ -213,9 +229,9 @@ struct StopwatchTests {
 
     let entry = session.stop(at: t0 + 90).entries.first
 
-    #expect(entry == TimeEntry(
-      sessionID: session.id, routineName: nil, blockName: "Stopwatch", kind: .stopwatch,
-      start: t0, end: t0 + 90, activeDuration: 90, outcome: .stopped))
+    #expect(entry == BlockRun(
+      sessionID: session.id, blockName: "Stopwatch", kind: .stopwatch,
+      start: t0, end: t0 + 90, activeIntervals: [DateInterval(start: t0, end: t0 + 90)], outcome: .stopped))
   }
 
   @Test func sequenceCommandsDoNothingOnAStopwatch() {

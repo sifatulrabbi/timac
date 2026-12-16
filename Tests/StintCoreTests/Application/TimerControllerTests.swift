@@ -205,6 +205,15 @@ struct TimerControllerSessionTests {
     #expect(controller.lastFinished == nil)
   }
 
+  @Test func skippingTheLastBlockIsNotACompletedSession() async {
+    let controller = await Harness().launch()
+    controller.startTimer(duration: 600, name: "Tea")
+
+    controller.skip()
+
+    #expect(controller.lastFinished?.completed == false)
+  }
+
   @Test func stoppingAlsoOffersToRunAgain() async {
     let controller = await Harness().launch()
     controller.startPomodoro()
@@ -290,6 +299,37 @@ struct TimerControllerLaunchTests {
     #expect(harness.sessionStore.value == nil)
   }
 
+  @Test func relaunchAfterASessionWriteThatDidNotLandDoesNotDuplicateHistory() async {
+    let saved = started(routine([block("A", 60), block("B", 600)]))
+    let history = InMemoryHistory()
+    let store = SaveThatNeverLands<Session>(saved)
+    var focusTotals: [TimeInterval] = []
+    for _ in 0..<2 {
+      let controller = TimerController(
+        clock: FakeClock(t0 + 120), notifications: FakeNotifications(),
+        sessionStore: store, routineStore: InMemoryStore([]), settingsStore: InMemoryStore(),
+        history: history, chime: FakeChime(), calendar: Harness.utc)
+      await controller.settle()
+      focusTotals.append(controller.todayFocus)
+    }
+
+    #expect(history.entries.map(\.blockName) == ["A"])
+    #expect(focusTotals == [120, 120])
+  }
+
+  @Test func historyEntriesRecordTheUTCOffsetAtTheirEnd() async {
+    var kolkata = Calendar(identifier: .gregorian)
+    kolkata.timeZone = TimeZone(identifier: "Asia/Kolkata")!
+    let harness = Harness(calendar: kolkata)
+    let controller = await harness.launch()
+    controller.startTimer(duration: 60)
+
+    await harness.tick(controller, after: 60)
+
+    #expect(harness.history.entries.map(\.utcOffsetSeconds) == [19_800])
+    #expect(harness.history.entries.map(\.schemaVersion) == [TimeEntry.currentSchemaVersion])
+  }
+
   @Test func readsNotificationAuthorizationAndCanRequestIt() async {
     let harness = Harness(authorization: .notDetermined)
     let controller = await harness.launch()
@@ -306,14 +346,62 @@ struct TimerControllerLaunchTests {
 struct TodayFocusTests {
   func entry(_ kind: EntryKind, endingAt end: Date, active: TimeInterval) -> TimeEntry {
     TimeEntry(
-      sessionID: UUID(), routineName: nil, blockName: "x", kind: kind,
-      start: end - active, end: end, activeDuration: active, outcome: .completed)
+      BlockRun(
+        sessionID: UUID(), blockName: "x", kind: kind, start: end - active, end: end,
+        activeIntervals: [DateInterval(start: end - active, end: end)], outcome: .completed),
+      utcOffsetSeconds: 0)
+  }
+
+  @Test func focusBlockSpanningMidnightCountsOnlyTodaysPart() async {
+    let midnight = Harness.utc.startOfDay(for: t0) + 86_400
+    let harness = Harness(at: midnight - 3_600)
+    let controller = await harness.launch()
+    controller.startFocusBlock(duration: 7_200)
+
+    await harness.tick(controller, after: 3_600 + 600)
+
+    #expect(controller.todayFocus == 600)
+  }
+
+  @Test func loggedFocusSpanningMidnightCountsOnlyTodaysPart() async {
+    let midnight = Harness.utc.startOfDay(for: t0) + 86_400
+    let harness = Harness(at: midnight + 7_200, history: [entry(.focus, endingAt: midnight + 3_600, active: 7_200)])
+
+    let controller = await harness.launch()
+
+    #expect(controller.todayFocus == 3_600)
+  }
+
+  @Test func aFocusBlockEndingJustAfterMidnightCountsOnlyItsPartAfterMidnight() async {
+    let midnight = Harness.utc.startOfDay(for: t0) + 86_400
+    let harness = Harness(at: midnight - 1_000)
+    let controller = await harness.launch()
+    controller.startRoutine(routine([block("Work", 1_200), block("Break", .rest, 600)]))
+
+    await harness.tick(controller, after: 30)
+    await harness.tick(controller, after: 1_200)
+
+    #expect(controller.todayFocus == 200)
+  }
+
+  @Test func pausesDoNotCountTowardToday() async {
+    let harness = Harness()
+    let controller = await harness.launch()
+    controller.startFocusBlock(duration: 3_600)
+    harness.clock.advance(by: 100)
+    controller.pause()
+    harness.clock.advance(by: 500)
+    controller.resume()
+
+    await harness.tick(controller, after: 50)
+
+    #expect(controller.todayFocus == 150)
   }
 
   @Test func countsTodaysFocusHistoryPlusTheRunningFocusBlock() async {
     let today = Harness.utc.startOfDay(for: t0)
     let harness = Harness(history: [
-      entry(.focus, endingAt: today + 60, active: 1_500),
+      entry(.focus, endingAt: today + 1_600, active: 1_500),
       entry(.rest, endingAt: today + 120, active: 300),
       entry(.focus, endingAt: today - 60, active: 1_500),
     ])
