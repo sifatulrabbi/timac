@@ -11,6 +11,7 @@ let package = Package(
     .target(name: "StintCore"),
     .target(name: "StintMac", dependencies: ["StintCore"]),
     .executableTarget(name: "Stint", dependencies: ["StintMac"]),
+    .executableTarget(name: "StintSnapshots", dependencies: ["StintMac", "StintCore"]),
     .testTarget(name: "StintCoreTests", dependencies: ["StintCore"]),
     .testTarget(name: "StintMacTests", dependencies: ["StintMac"]),
   ]
