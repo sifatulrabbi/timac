@@ -1,33 +1,39 @@
 import StintCore
 import SwiftUI
 
+enum PopoverFocus: Hashable {
+  case durationEntry
+  case clock
+
+  static func initial(hasSession: Bool) -> PopoverFocus {
+    hasSession ? .clock : .durationEntry
+  }
+}
+
 struct PopoverView: View {
   let controller: TimerController
   let actions: ShellActions
+  @FocusState private var focus: PopoverFocus?
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: 0) {
       if controller.notificationAuthorization == .denied {
         NotificationsDeniedNotice(actions: actions)
+          .padding(.bottom, 14)
       }
       if let snapshot = controller.snapshot {
-        ActiveSessionView(controller: controller, snapshot: snapshot)
+        ActiveSessionView(controller: controller, snapshot: snapshot, focus: $focus)
       } else {
-        IdleView(controller: controller)
+        IdleView(controller: controller, focus: $focus)
       }
-      Divider()
-      HStack {
-        Text("Focus today: \(DurationFormat.compact(controller.todayFocus))")
-          .font(.caption)
-          .foregroundStyle(.secondary)
-        Spacer()
-        Button("Open Stint") { actions.openMainWindow() }
-        Button("Quit") { actions.quit() }
-      }
-      .controlSize(.small)
+      Footer(controller: controller, actions: actions)
+        .padding(.top, 16)
     }
-    .padding(16)
-    .frame(width: 320)
+    .padding(.horizontal, 18)
+    .padding(.top, 16)
+    .padding(.bottom, 12)
+    .frame(width: 340)
+    .defaultFocus($focus, PopoverFocus.initial(hasSession: controller.snapshot != nil))
   }
 }
 
@@ -35,196 +41,544 @@ private struct NotificationsDeniedNotice: View {
   let actions: ShellActions
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Label("Notifications are off for Stint", systemImage: "bell.slash")
-        .font(.callout.weight(.medium))
-      Text("You will hear a chime at block boundaries instead of a banner.")
-        .font(.caption)
+    HStack(alignment: .firstTextBaseline, spacing: 8) {
+      Image(systemName: "bell.slash")
         .foregroundStyle(.secondary)
-      Button("Open System Settings") { actions.openNotificationSettings() }
-        .buttonStyle(.link)
-        .font(.caption)
+      VStack(alignment: .leading, spacing: 3) {
+        Text("Notifications are off")
+          .font(.system(size: 12, weight: .semibold))
+        Text("Stint will chime at the end of each block instead of showing a banner.")
+          .font(.system(size: 11))
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+        Button("Turn them on in System Settings") { actions.openNotificationSettings() }
+          .buttonStyle(.link)
+          .font(.system(size: 11))
+          .focusable(false)
+      }
     }
+    .padding(10)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
   }
 }
 
 private struct ActiveSessionView: View {
   let controller: TimerController
   let snapshot: SessionSnapshot
+  let focus: FocusState<PopoverFocus?>.Binding
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      Text(snapshot.title)
-        .font(.headline)
-      if let countdown = snapshot.countdown, countdown.block.name != snapshot.title {
-        Text(countdown.block.name)
-          .foregroundStyle(.secondary)
-      }
-      Text(DurationFormat.clock(snapshot.clock))
-        .font(.system(size: 40, weight: .medium).monospacedDigit())
+    VStack(alignment: .leading, spacing: 0) {
+      header
+      clock
+        .padding(.top, 2)
       if let countdown = snapshot.countdown {
-        ProgressView(value: min(max(countdown.progress, 0), 1))
-        if !countdown.position.isSingleRun {
-          Text(positionText(countdown.position))
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        }
-        if let next = countdown.next {
-          Text("Next: \(next.name), \(DurationFormat.compact(next.duration))")
-            .font(.caption)
-        }
+        ShapeStrip(
+          blocks: countdown.blocks,
+          position: .init(blockIndex: countdown.position.blockIndex, progress: countdown.progress),
+          height: 8)
+          .padding(.top, 6)
+        CountdownDetails(snapshot: snapshot, countdown: countdown)
+          .padding(.top, 8)
+      } else {
+        Text(statusText ?? "Counting up")
+          .font(.system(size: 12))
+          .foregroundStyle(.secondary)
+          .padding(.top, 2)
       }
-      statusLine
-      controls
+      SessionControls(controller: controller, snapshot: snapshot)
+        .padding(.top, 14)
       if case .stopwatch(let laps) = snapshot.mode, !laps.isEmpty {
         LapList(laps: laps)
+          .padding(.top, 12)
       }
     }
   }
 
-  @ViewBuilder private var statusLine: some View {
+  @ViewBuilder private var header: some View {
+    if let countdown = snapshot.countdown {
+      VStack(alignment: .leading, spacing: 3) {
+        if !countdown.position.isSingleRun {
+          HStack(alignment: .firstTextBaseline) {
+            Text(snapshot.title)
+              .foregroundStyle(.secondary)
+            Spacer()
+            Text(Self.positionText(countdown.position))
+              .foregroundStyle(.tertiary)
+              .monospacedDigit()
+          }
+          .font(.system(size: 12))
+        }
+        HStack(spacing: 7) {
+          KindSwatch(kind: countdown.block.kind, size: 10)
+          Text(countdown.block.name)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(Theme.ink(countdown.block.kind))
+          Text(Theme.kindName(countdown.block.kind).lowercased())
+            .font(.system(size: 12))
+            .foregroundStyle(.tertiary)
+            .opacity(countdown.block.name.caseInsensitiveCompare(Theme.kindName(countdown.block.kind)) == .orderedSame ? 0 : 1)
+        }
+      }
+    } else {
+      HStack(spacing: 7) {
+        Image(systemName: "stopwatch")
+          .font(.system(size: 11, weight: .semibold))
+          .foregroundStyle(.secondary)
+        Text(snapshot.title)
+          .font(.system(size: 14, weight: .semibold))
+      }
+    }
+  }
+
+  private var clock: some View {
+    Text(DurationFormat.clock(snapshot.clock))
+      .font(.system(size: 58, weight: .light))
+      .monospacedDigit()
+      .tracking(-1.5)
+      .foregroundStyle(snapshot.status == .running ? .primary : .secondary)
+      .contentTransition(.numericText(countsDown: snapshot.clock.direction == .down))
+      .lineLimit(1)
+      .minimumScaleFactor(0.6)
+      .focusable(interactions: .edit)
+      .focusEffectDisabled()
+      .focused(focus, equals: .clock)
+      .accessibilityLabel("Time \(snapshot.clock.direction == .down ? "left" : "elapsed"): \(DurationFormat.clock(snapshot.clock))")
+  }
+
+  private var statusText: String? {
     switch snapshot.status {
-    case .paused: Text("Paused").font(.caption).foregroundStyle(.orange)
-    case .awaitingUser: Text("Ready when you are").font(.caption).foregroundStyle(.orange)
-    case .running, .finished: EmptyView()
+    case .paused: "Paused"
+    case .awaitingUser, .running, .finished: nil
     }
   }
 
-  private var controls: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      HStack {
-        switch snapshot.status {
-        case .running: Button("Pause") { controller.pause() }
-        case .awaitingUser: Button("Start next") { controller.resume() }
-        case .paused, .finished: Button("Resume") { controller.resume() }
-        }
-        if snapshot.countdown != nil {
-          Button("Skip") { controller.skip() }
-        } else {
-          Button("Lap") { controller.lap() }
-        }
-        Button("Stop", role: .destructive) { controller.stop() }
-      }
-      if snapshot.countdown != nil {
-        HStack {
-          Button("−1m") { controller.addTime(-60) }
-          Button("+1m") { controller.addTime(60) }
-          Button("+5m") { controller.addTime(300) }
-        }
-        .controlSize(.small)
-      }
-    }
-  }
-
-  private func positionText(_ position: RoutinePosition) -> String {
-    var parts = ["Block \(position.blockIndex + 1) of \(position.blockCount)"]
+  static func positionText(_ position: RoutinePosition) -> String {
+    let block = "Block \(position.blockIndex + 1) of \(position.blockCount)"
     switch position.cycleCount {
-    case .some(1): break
-    case .some(let count): parts.append("Round \(position.cycleIndex + 1) of \(count)")
-    case .none: parts.append("Round \(position.cycleIndex + 1)")
+    case .some(1): return block
+    case .some(let count): return "Round \(position.cycleIndex + 1) of \(count), \(block.lowercased())"
+    case .none: return "Round \(position.cycleIndex + 1), \(block.lowercased())"
     }
-    return parts.joined(separator: " · ")
+  }
+}
+
+private struct CountdownDetails: View {
+  let snapshot: SessionSnapshot
+  let countdown: SessionSnapshot.Countdown
+
+  var body: some View {
+    HStack(alignment: .firstTextBaseline) {
+      nextText
+      Spacer(minLength: 8)
+      statusText
+    }
+    .font(.system(size: 12))
+    .lineLimit(1)
+  }
+
+  @ViewBuilder private var nextText: some View {
+    if let next = countdown.next {
+      HStack(spacing: 5) {
+        Text("Up next")
+          .foregroundStyle(.secondary)
+        KindSwatch(kind: next.kind, size: 7)
+        Text("\(next.name), \(DurationFormat.compact(next.duration))")
+          .foregroundStyle(.primary)
+      }
+    } else if !countdown.position.isSingleRun {
+      Text("Last block")
+        .foregroundStyle(.secondary)
+    } else {
+      Text(DurationFormat.compact(countdown.block.duration) + " " + Theme.kindName(countdown.block.kind).lowercased())
+        .foregroundStyle(.secondary)
+    }
+  }
+
+  @ViewBuilder private var statusText: some View {
+    switch snapshot.status {
+    case .running:
+      if let endsAt = countdown.endsAt {
+        Text("ends \(endsAt.formatted(date: .omitted, time: .shortened))")
+          .foregroundStyle(.secondary)
+          .monospacedDigit()
+      }
+    case .paused:
+      Text("Paused")
+        .foregroundStyle(.secondary)
+    case .awaitingUser:
+      Text("Ready when you are")
+        .foregroundStyle(Theme.ink(countdown.block.kind))
+    case .finished:
+      EmptyView()
+    }
+  }
+}
+
+private struct SessionControls: View {
+  let controller: TimerController
+  let snapshot: SessionSnapshot
+
+  private var kind: BlockKind? { snapshot.countdown?.block.kind }
+
+  var body: some View {
+    HStack(spacing: 6) {
+      primary
+      if snapshot.countdown != nil {
+        HStack(spacing: 2) {
+          adjust("−1m", by: -60)
+          adjust("+1m", by: 60)
+          adjust("+5m", by: 300)
+        }
+        .padding(.leading, 4)
+      } else {
+        Button("Lap") { controller.lap() }
+          .buttonStyle(QuietButtonStyle())
+          .disabled(snapshot.status != .running)
+      }
+      Spacer(minLength: 0)
+      if snapshot.countdown?.next != nil {
+        iconButton("Skip to the next block", systemImage: "forward.end.fill") { controller.skip() }
+      }
+      iconButton("Stop", systemImage: "stop.fill") { controller.stop() }
+    }
+  }
+
+  @ViewBuilder private var primary: some View {
+    switch snapshot.status {
+    case .running:
+      Button("Pause") { controller.pause() }
+        .buttonStyle(PrimaryButtonStyle(kind: kind))
+    case .awaitingUser:
+      Button("Start \(snapshot.countdown?.block.name ?? "next")") { controller.resume() }
+        .buttonStyle(PrimaryButtonStyle(kind: kind))
+    case .paused, .finished:
+      Button("Resume") { controller.resume() }
+        .buttonStyle(PrimaryButtonStyle(kind: kind))
+    }
+  }
+
+  private func adjust(_ title: String, by seconds: TimeInterval) -> some View {
+    Button(title) { controller.addTime(seconds) }
+      .buttonStyle(QuietButtonStyle())
+      .disabled(snapshot.status == .awaitingUser)
+      .accessibilityLabel(seconds < 0 ? "Remove \(Int(-seconds / 60)) minute" : "Add \(Int(seconds / 60)) minutes")
+  }
+
+  private func iconButton(_ label: String, systemImage: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Image(systemName: systemImage)
+        .font(.system(size: 11))
+        .frame(width: 16, height: 16)
+    }
+    .buttonStyle(QuietButtonStyle())
+    .help(label)
+    .accessibilityLabel(label)
+  }
+}
+
+struct PrimaryButtonStyle: ButtonStyle {
+  let kind: BlockKind?
+  @Environment(\.isEnabled) private var isEnabled
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .font(.system(size: 13, weight: .semibold))
+      .lineLimit(1)
+      .fixedSize()
+      .foregroundStyle(kind.map(Theme.onFill) ?? Color(nsColor: .windowBackgroundColor))
+      .padding(.horizontal, 16)
+      .frame(minWidth: 84, minHeight: 28)
+      .background(kind.map(Theme.fill) ?? Color.primary, in: Capsule())
+      .opacity(configuration.isPressed ? 0.75 : isEnabled ? 1 : 0.4)
+      .contentShape(Capsule())
+  }
+}
+
+struct QuietButtonStyle: ButtonStyle {
+  @Environment(\.isEnabled) private var isEnabled
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .font(.system(size: 12, weight: .medium))
+      .monospacedDigit()
+      .lineLimit(1)
+      .fixedSize()
+      .padding(.horizontal, 8)
+      .frame(minHeight: 26)
+      .background(Color.primary.opacity(configuration.isPressed ? 0.16 : 0.07), in: Capsule())
+      .opacity(isEnabled ? 1 : 0.4)
+      .contentShape(Capsule())
   }
 }
 
 private struct LapList: View {
   let laps: [Lap]
+  private static let shown = 5
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      ForEach(laps.reversed(), id: \.number) { lap in
+    let fastest = laps.count > 1 ? laps.map(\.split).min() : nil
+    VStack(spacing: 0) {
+      ForEach(laps.suffix(Self.shown).reversed(), id: \.number) { lap in
         HStack {
           Text("Lap \(lap.number)")
-          Spacer()
-          Text(DurationFormat.clock(ClockReading(seconds: Int(lap.split), direction: .up)))
-          Text(DurationFormat.clock(ClockReading(seconds: Int(lap.total), direction: .up)))
             .foregroundStyle(.secondary)
+          if lap.split == fastest {
+            Text("fastest")
+              .font(.system(size: 10, weight: .medium))
+              .foregroundStyle(Theme.lampInk)
+          }
+          Spacer()
+          Text(Self.clock(lap.split))
+          Text(Self.clock(lap.total))
+            .foregroundStyle(.tertiary)
+            .frame(width: 64, alignment: .trailing)
         }
-        .font(.caption.monospacedDigit())
+        .font(.system(size: 12).monospacedDigit())
+        .padding(.vertical, 4)
+        Divider().opacity(0.5)
+      }
+      if laps.count > Self.shown {
+        Text("\(laps.count - Self.shown) earlier")
+          .font(.system(size: 11))
+          .foregroundStyle(.tertiary)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.top, 4)
       }
     }
+  }
+
+  private static func clock(_ duration: TimeInterval) -> String {
+    DurationFormat.clock(ClockReading(seconds: Int(duration), direction: .up))
   }
 }
 
 private struct IdleView: View {
   let controller: TimerController
+  let focus: FocusState<PopoverFocus?>.Binding
   @ViewState private var durationText = ""
 
   private static let timerPresets: [TimeInterval] = [5 * 60, 10 * 60, 15 * 60, 25 * 60, 45 * 60, 3600]
-  private static let focusPresets: [TimeInterval] = [3600, 2 * 3600, 3 * 3600]
+  private static let focusPresets: [TimeInterval] = [3600, 90 * 60, 2 * 3600, 3 * 3600]
+
+  private var typedDuration: TimeInterval? { DurationFormat.parse(durationText) }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: 0) {
       if let finished = controller.lastFinished {
-        HStack {
-          Text("\(finished.title) \(finished.completed ? "finished" : "stopped")")
-            .font(.callout)
-          Spacer()
-          Button("Run again") { controller.runAgain() }
-          Button("Dismiss") { controller.dismissSummary() }
-        }
-        .controlSize(.small)
+        FinishedBanner(controller: controller, summary: finished)
+          .padding(.bottom, 14)
       }
-
-      section("Timer") {
-        HStack {
-          ForEach(Self.timerPresets, id: \.self) { duration in
-            Button(DurationFormat.compact(duration)) { controller.startTimer(duration: duration) }
+      Text(controller.lastFinished == nil ? "What's next?" : "Or start something else")
+        .font(.system(size: 15, weight: .semibold))
+      durationEntry
+        .padding(.top, 10)
+      Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 8) {
+        GridRow {
+          rowLabel("Timer")
+          chips(Self.timerPresets, kind: nil) { controller.startTimer(duration: $0) }
+        }
+        GridRow {
+          rowLabel("Focus")
+          chips(Self.focusPresets, kind: .focus) { controller.startFocusBlock(duration: $0) }
+        }
+        GridRow {
+          rowLabel("Other")
+          HStack(spacing: 4) {
+            Button("Stopwatch") { controller.startStopwatch() }
+            Button("Pomodoro \(pomodoroSummary)") { controller.startPomodoro() }
           }
-        }
-        .controlSize(.small)
-        HStack {
-          TextField("Duration, e.g. 25m or 1:30:00", text: $durationText)
-            .onSubmit(startTypedTimer)
-          Button("Start", action: startTypedTimer)
-            .disabled(DurationFormat.parse(durationText) == nil)
+          .buttonStyle(QuietButtonStyle())
         }
       }
-
-      section("Focus block") {
-        HStack {
-          ForEach(Self.focusPresets, id: \.self) { duration in
-            Button(DurationFormat.compact(duration)) { controller.startFocusBlock(duration: duration) }
-          }
-        }
-        .controlSize(.small)
-      }
-
-      HStack {
-        Button("Stopwatch") { controller.startStopwatch() }
-        Button("Pomodoro") { controller.startPomodoro() }
-      }
-
+      .padding(.top, 12)
       if !controller.routines.isEmpty {
-        section("Routines") {
+        Text("Routines")
+          .font(.system(size: 12, weight: .semibold))
+          .foregroundStyle(.secondary)
+          .padding(.top, 18)
+          .padding(.bottom, 4)
+        VStack(spacing: 2) {
           ForEach(controller.routines) { routine in
-            Button {
-              controller.startRoutine(routine)
-            } label: {
-              HStack {
-                Text(routine.name)
-                Spacer()
-                Text(routine.totalDuration.map(DurationFormat.compact) ?? "Repeats")
-                  .foregroundStyle(.secondary)
-              }
-            }
-            .buttonStyle(.borderless)
-            .disabled(!routine.isRunnable)
+            RoutineRow(routine: routine) { controller.startRoutine(routine) }
           }
         }
+        .padding(.horizontal, -8)
       }
     }
   }
 
-  private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-    VStack(alignment: .leading, spacing: 6) {
-      Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-      content()
+  private var durationEntry: some View {
+    HStack(spacing: 6) {
+      TextField("How long? 25m, 1:30:00, 2d", text: $durationText)
+        .textFieldStyle(.plain)
+        .font(.system(size: 13))
+        .focused(focus, equals: .durationEntry)
+        .onSubmit(startTypedTimer)
+        .padding(.horizontal, 10)
+        .frame(height: 30)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+          RoundedRectangle(cornerRadius: 8)
+            .strokeBorder(focus.wrappedValue == .durationEntry ? Color.accentColor.opacity(0.6) : .clear, lineWidth: 1)
+        }
+      if let typedDuration {
+        Button("Start \(DurationFormat.compact(typedDuration))", action: startTypedTimer)
+          .buttonStyle(PrimaryButtonStyle(kind: nil))
+          .focusable(false)
+      }
+    }
+  }
+
+  private var pomodoroSummary: String {
+    let config = controller.settings.pomodoro
+    return "\(DurationFormat.compact(config.focus))/\(DurationFormat.compact(config.shortBreak))"
+  }
+
+  private func rowLabel(_ text: String) -> some View {
+    Text(text)
+      .font(.system(size: 12))
+      .foregroundStyle(.secondary)
+      .gridColumnAlignment(.leading)
+  }
+
+  private func chips(_ durations: [TimeInterval], kind: BlockKind?, start: @escaping (TimeInterval) -> Void) -> some View {
+    HStack(spacing: 4) {
+      ForEach(durations, id: \.self) { duration in
+        Button(DurationFormat.compact(duration).replacingOccurrences(of: " ", with: "")) { start(duration) }
+          .buttonStyle(ChipButtonStyle(kind: kind))
+      }
     }
   }
 
   private func startTypedTimer() {
-    guard let duration = DurationFormat.parse(durationText) else { return }
-    if controller.startTimer(duration: duration) { durationText = "" }
+    guard let typedDuration else { return }
+    if controller.startTimer(duration: typedDuration) { durationText = "" }
+  }
+}
+
+struct ChipButtonStyle: ButtonStyle {
+  let kind: BlockKind?
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .font(.system(size: 12, weight: .medium))
+      .monospacedDigit()
+      .foregroundStyle(kind.map(Theme.ink) ?? .primary)
+      .lineLimit(1)
+      .fixedSize()
+      .padding(.horizontal, 8)
+      .frame(minWidth: 32, minHeight: 24)
+      .background(background(pressed: configuration.isPressed), in: Capsule())
+      .contentShape(Capsule())
+  }
+
+  private func background(pressed: Bool) -> Color {
+    let base = kind.map(Theme.fill) ?? .primary
+    let opacity = kind == nil ? 0.07 : 0.16
+    return base.opacity(pressed ? opacity * 2 : opacity)
+  }
+}
+
+private struct RoutineRow: View {
+  let routine: Routine
+  let start: () -> Void
+  @ViewState private var isHovered = false
+
+  var body: some View {
+    Button(action: start) {
+      VStack(alignment: .leading, spacing: 5) {
+        HStack(alignment: .firstTextBaseline) {
+          Text(routine.name)
+            .font(.system(size: 13, weight: .medium))
+            .lineLimit(1)
+          Spacer()
+          Text(routine.totalDuration.map(DurationFormat.compact) ?? "repeats")
+            .font(.system(size: 12))
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
+        }
+        ShapeStrip(blocks: routine.blocks, height: 5, spacing: 1.5, minimumSegment: 3)
+      }
+      .padding(.horizontal, 8)
+      .padding(.vertical, 6)
+      .background(Color.primary.opacity(isHovered ? 0.06 : 0), in: RoundedRectangle(cornerRadius: 7))
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .disabled(!routine.isRunnable)
+    .onHover { isHovered = $0 }
+    .help("Start \(routine.name)")
+  }
+}
+
+private struct FinishedBanner: View {
+  let controller: TimerController
+  let summary: SessionSummary
+
+  var body: some View {
+    HStack(spacing: 10) {
+      Image(systemName: summary.completed ? "checkmark.circle.fill" : "stop.circle")
+        .font(.system(size: 18))
+        .foregroundStyle(summary.completed ? Theme.lamp : Color.secondary)
+      VStack(alignment: .leading, spacing: 1) {
+        Text(summary.title)
+          .font(.system(size: 13, weight: .semibold))
+          .lineLimit(1)
+        Text(summary.completed ? "All done" : "Stopped early")
+          .font(.system(size: 11))
+          .foregroundStyle(.secondary)
+      }
+      Spacer(minLength: 4)
+      Button("Run again") { controller.runAgain() }
+        .buttonStyle(QuietButtonStyle())
+      Button {
+        controller.dismissSummary()
+      } label: {
+        Image(systemName: "xmark")
+          .font(.system(size: 9, weight: .bold))
+          .foregroundStyle(.secondary)
+          .frame(width: 18, height: 18)
+      }
+      .buttonStyle(.plain)
+      .help("Dismiss")
+      .accessibilityLabel("Dismiss")
+    }
+    .padding(10)
+    .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+  }
+}
+
+private struct Footer: View {
+  let controller: TimerController
+  let actions: ShellActions
+
+  var body: some View {
+    VStack(spacing: 10) {
+      Divider()
+      HStack(spacing: 6) {
+        KindSwatch(kind: .focus, size: 8)
+        Text("Focus today")
+          .foregroundStyle(.secondary)
+        Text(controller.todayFocus < 60 ? "none yet" : DurationFormat.compact((controller.todayFocus / 60).rounded(.down) * 60))
+          .monospacedDigit()
+        Spacer()
+        Button("Open Stint") { actions.openMainWindow() }
+          .buttonStyle(.plain)
+          .foregroundStyle(.secondary)
+        Button {
+          actions.quit()
+        } label: {
+          Image(systemName: "power")
+            .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
+        .help("Quit Stint")
+        .accessibilityLabel("Quit Stint")
+        .padding(.leading, 6)
+      }
+      .font(.system(size: 12))
+    }
   }
 }
