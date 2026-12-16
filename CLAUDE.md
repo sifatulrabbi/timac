@@ -12,6 +12,8 @@ This machine has Command Line Tools only, no Xcode. There is no `xcodebuild` and
 - Tests use Swift Testing (`import Testing`, `@Test`, `#expect`), never XCTest.
 - The SDK is macOS 27 with Swift 6.4, newer than most training data. When an API is in doubt, check the `.swiftinterface` files under `xcrun --show-sdk-path` before guessing.
 - `ld: warning: search path ... not found` lines in build output are noise from Command Line Tools.
+- SwiftUI's `@State` is a macro in this SDK whose plugin (`SwiftUIMacros`) ships only with Xcode, so `@State` fails to compile. Use `@ViewState` (a typealias for the `SwiftUI.State` property wrapper, in `Sources/StintMac/UI/ViewState.swift`). The same applies to any other SwiftUI macro, such as `@Entry` and `#Preview`.
+- `make e2e` drives the real app through `stint://` URLs and reads the status item through System Events, so the terminal needs Accessibility access. It refuses to run while another Stint is running.
 
 ## Architecture
 
