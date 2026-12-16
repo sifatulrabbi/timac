@@ -1,0 +1,138 @@
+import AppKit
+import os
+import StintCore
+import SwiftUI
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+  private static let log = Logger(subsystem: "dev.sifatul.stint", category: "shell")
+  private var controller: TimerController?
+  private var statusItem: StatusItemController?
+  private var mainWindow: MainWindowController?
+  private var ticker: Ticker?
+  private var pendingURLs: [URL] = []
+
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    let controller = AppComposition.makeController()
+    let actions = makeActions()
+    self.controller = controller
+    mainWindow = MainWindowController { [controller] in
+      NSHostingController(rootView: MainWindowView(controller: controller, actions: actions))
+    }
+    statusItem = StatusItemController(controller: controller, actions: actions)
+    ticker = Ticker { [weak self] in self?.tick() }
+    NSApp.mainMenu = MainMenu.make(openMainWindow: #selector(openMainWindow), target: self)
+
+    observeSystemClockEvents()
+    renderAndScheduleWhileObserving()
+    requestNotificationPermissionIfUndetermined(controller)
+    handle(pendingURLs)
+    pendingURLs = []
+  }
+
+  func application(_ application: NSApplication, open urls: [URL]) {
+    guard controller != nil else {
+      pendingURLs += urls
+      return
+    }
+    handle(urls)
+  }
+
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+    if !flag { openMainWindow() }
+    return true
+  }
+
+  @objc private func openMainWindow() {
+    statusItem?.closePopover()
+    mainWindow?.show()
+  }
+
+  private func makeActions() -> ShellActions {
+    ShellActions(
+      openMainWindow: { [weak self] in self?.openMainWindow() },
+      quit: { NSApp.terminate(nil) },
+      openNotificationSettings: {
+        let bundleID = Bundle.main.bundleIdentifier ?? ""
+        let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(bundleID)")!
+        NSWorkspace.shared.open(url)
+      },
+      isLaunchAtLoginEnabled: { LaunchAtLogin.isEnabled },
+      setLaunchAtLogin: { LaunchAtLogin.setEnabled($0) })
+  }
+
+  private func handle(_ urls: [URL]) {
+    guard let controller else { return }
+    for url in urls {
+      guard let command = StintURLCommand(url: url) else {
+        Self.log.error("Ignoring unrecognized URL \(url.absoluteString, privacy: .public)")
+        continue
+      }
+      command.perform(on: controller)
+    }
+    renderAndSchedule()
+  }
+
+  private func tick() {
+    controller?.tick()
+    renderAndSchedule()
+  }
+
+  private func renderAndSchedule() {
+    guard let controller else { return }
+    statusItem?.render(controller.menuBar)
+    ticker?.schedule(after: controller.snapshot?.timeUntilClockChanges)
+  }
+
+  private func renderAndScheduleWhileObserving() {
+    withObservationTracking {
+      renderAndSchedule()
+    } onChange: { [weak self] in
+      Task { @MainActor in self?.renderAndScheduleWhileObserving() }
+    }
+  }
+
+  private func observeSystemClockEvents() {
+    let workspace = NSWorkspace.shared.notificationCenter
+    workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.tick() }
+    }
+    for name in [Notification.Name.NSSystemClockDidChange, .NSCalendarDayChanged] {
+      NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+        MainActor.assumeIsolated { self?.tick() }
+      }
+    }
+  }
+
+  private func requestNotificationPermissionIfUndetermined(_ controller: TimerController) {
+    Task {
+      await controller.settle()
+      guard controller.notificationAuthorization == .notDetermined else { return }
+      await controller.requestNotificationAuthorization()
+    }
+  }
+}
+
+extension StintURLCommand {
+  @MainActor
+  func perform(on controller: TimerController) {
+    switch self {
+    case .timer(let duration, let name): controller.startTimer(duration: duration, name: name)
+    case .focusBlock(let duration, let name): controller.startFocusBlock(duration: duration, name: name)
+    case .stopwatch: controller.startStopwatch()
+    case .pomodoro: controller.startPomodoro()
+    case .routine(let name):
+      guard let routine = controller.routines.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame })
+      else { return }
+      controller.startRoutine(routine)
+    case .pause: controller.pause()
+    case .resume: controller.resume()
+    case .toggle: controller.toggle()
+    case .skip: controller.skip()
+    case .stop: controller.stop()
+    case .lap: controller.lap()
+    }
+  }
+}
