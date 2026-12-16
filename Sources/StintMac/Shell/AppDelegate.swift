@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var statusItem: StatusItemController?
   private var mainWindow: MainWindowController?
   private var ticker: Ticker?
+  private var menuBarLoop: MenuBarLoop?
   private var pendingURLs: [URL] = []
 
   func applicationDidFinishLaunching(_ notification: Notification) {
@@ -19,12 +20,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     mainWindow = MainWindowController { [controller] in
       NSHostingController(rootView: MainWindowView(controller: controller, actions: actions))
     }
-    statusItem = StatusItemController(controller: controller, actions: actions)
-    ticker = Ticker { [weak self] in self?.tick() }
+    let statusItem = StatusItemController(controller: controller, actions: actions)
+    let ticker = Ticker { [weak self] in self?.tick() }
+    self.statusItem = statusItem
+    self.ticker = ticker
+    menuBarLoop = MenuBarLoop(controller: controller, render: statusItem.render, schedule: ticker.schedule)
     NSApp.mainMenu = MainMenu.make(openMainWindow: #selector(openMainWindow), target: self)
 
     observeSystemClockEvents()
-    renderAndScheduleWhileObserving()
+    menuBarLoop?.start()
     requestNotificationPermissionIfUndetermined(controller)
     handle(pendingURLs)
     pendingURLs = []
@@ -72,26 +76,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       }
       command.perform(on: controller)
     }
-    renderAndSchedule()
   }
 
   private func tick() {
     controller?.tick()
-    renderAndSchedule()
-  }
-
-  private func renderAndSchedule() {
-    guard let controller else { return }
-    statusItem?.render(controller.menuBar)
-    ticker?.schedule(after: controller.snapshot?.timeUntilClockChanges)
-  }
-
-  private func renderAndScheduleWhileObserving() {
-    withObservationTracking {
-      renderAndSchedule()
-    } onChange: { [weak self] in
-      Task { @MainActor in self?.renderAndScheduleWhileObserving() }
-    }
   }
 
   private func observeSystemClockEvents() {
