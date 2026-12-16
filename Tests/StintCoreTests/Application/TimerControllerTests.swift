@@ -150,6 +150,30 @@ struct TimerControllerSessionTests {
     #expect(harness.chime.plays == 0)
   }
 
+  @Test func turningNotificationsOffMidSessionStillChimesAtTheNextBoundary() async {
+    let harness = Harness(authorization: .authorized)
+    let controller = await harness.launch()
+    controller.startTimer(duration: 60)
+    harness.notifications.status = .denied
+
+    await harness.tick(controller, after: 60)
+
+    #expect(harness.chime.plays == 1)
+    #expect(controller.notificationAuthorization == .denied)
+  }
+
+  @Test func turningNotificationsOnMidSessionSilencesTheChime() async {
+    let harness = Harness(authorization: .denied)
+    let controller = await harness.launch()
+    controller.startTimer(duration: 60)
+    harness.notifications.status = .authorized
+
+    await harness.tick(controller, after: 60)
+
+    #expect(harness.chime.plays == 0)
+    #expect(controller.notificationAuthorization == .authorized)
+  }
+
   @Test func skippingIsNotABoundaryThatChimes() async {
     let harness = Harness(authorization: .denied)
     let controller = await harness.launch()
@@ -212,6 +236,43 @@ struct TimerControllerSessionTests {
     controller.skip()
 
     #expect(controller.lastFinished?.completed == false)
+  }
+
+  @Test func namesFromOutsideAreCappedAtOneHundredCharacters() async {
+    let harness = Harness()
+    let controller = await harness.launch()
+    let huge = String(repeating: "n", count: 1_000_000)
+
+    controller.startTimer(duration: 60, name: huge)
+    await harness.tick(controller, after: 60)
+
+    #expect(harness.history.entries.first?.blockName.count == Routine.maximumNameLength)
+    #expect(harness.history.entries.first?.routineName?.count == Routine.maximumNameLength)
+    #expect(Routine.maximumNameLength == 100)
+  }
+
+  @Test func startingARoutineCapsItsNamesInTheSession() async {
+    let controller = await Harness().launch()
+    let long = String(repeating: "r", count: 500)
+
+    controller.startRoutine(routine([block(long, 600)], name: long))
+
+    #expect(controller.snapshot?.title.count == 100)
+    #expect(controller.snapshot?.countdown?.block.name.count == 100)
+  }
+
+  @Test func savedRoutinesHaveTheirNamesCapped() async {
+    let harness = Harness()
+    let controller = await harness.launch()
+    let long = String(repeating: "x", count: 500)
+    var saved = routine([block(long, 600)], name: long)
+
+    controller.createRoutine(saved)
+    saved.blocks.append(block(long, 60))
+    controller.updateRoutine(saved)
+
+    #expect(harness.routineStore.value?.first?.name.count == 100)
+    #expect(harness.routineStore.value?.first?.blocks.map(\.name.count) == [100, 100])
   }
 
   @Test func stoppingAlsoOffersToRunAgain() async {

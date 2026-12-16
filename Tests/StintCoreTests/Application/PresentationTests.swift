@@ -191,6 +191,25 @@ struct NotificationPlanTests {
     #expect(NotificationPlan.notifications(for: startedStopwatch().snapshot(at: t0)).isEmpty)
   }
 
+  @Test func eachBoundaryHasItsOwnNotificationIDMatchingTheHistoryIDOfTheBlockItAnnounces() {
+    var session = started(routine([block("A", 10), block("B", .rest, 10)], repetition: .times(2)))
+    var planned: [String] = []
+    var logged: [String] = []
+    for second in stride(from: 0, to: 40, by: 5) {
+      logged += session.advance(to: t0 + Double(second)).entries.map(\.id)
+      if let id = NotificationPlan.notifications(for: session.snapshot(at: t0 + Double(second))).first?.id,
+        planned.last != id
+      {
+        planned.append(id)
+      }
+    }
+    logged += session.advance(to: t0 + 40).entries.map(\.id)
+
+    #expect(planned.count == 4)
+    #expect(Set(planned).count == 4)
+    #expect(planned == logged)
+  }
+
   @Test func laterBoundariesAreNeverPreScheduled() {
     let session = started(routine([block("A", 10), block("B", 10), block("C", 10)]))
 

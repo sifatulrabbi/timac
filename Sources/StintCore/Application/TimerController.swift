@@ -146,13 +146,13 @@ public final class TimerController {
   public func addTime(_ seconds: TimeInterval) { perform { $0.addTime(seconds, at: $1) } }
 
   public func createRoutine(_ routine: Routine) {
-    routines.append(routine)
+    routines.append(routine.cappingNames())
     routineStore.save(routines)
   }
 
   public func updateRoutine(_ routine: Routine) {
     guard let index = routines.firstIndex(where: { $0.id == routine.id }) else { return }
-    routines[index] = routine
+    routines[index] = routine.cappingNames()
     routineStore.save(routines)
   }
 
@@ -177,6 +177,12 @@ public final class TimerController {
     await settle()
   }
 
+  private func adopt(_ authorization: NotificationAuthorization) {
+    guard authorization != notificationAuthorization else { return }
+    notificationAuthorization = authorization
+    syncNotifications(force: true)
+  }
+
   public func requestNotificationAuthorization() async {
     notificationAuthorization = await notifications.requestAuthorization()
     syncNotifications(force: true)
@@ -185,7 +191,12 @@ public final class TimerController {
 
   private func start(_ plan: Session.Plan) -> Bool {
     readClock()
-    guard let started = Session.start(plan, at: now) else { return false }
+    let named: Session.Plan =
+      switch plan {
+      case .stopwatch: .stopwatch
+      case .routine(let routine): .routine(routine.cappingNames())
+      }
+    guard let started = Session.start(named, at: now) else { return false }
     if var replaced = session {
       log(replaced.stop(at: now))
     }
@@ -203,8 +214,12 @@ public final class TimerController {
 
   private func commit(_ updated: Session, _ events: [SessionEvent], chimesOnBoundary: Bool, persists: Bool = true) {
     log(events)
-    if chimesOnBoundary, notificationAuthorization != .authorized, events.contains(where: Self.isCompletedBlock) {
-      chime.play()
+    if chimesOnBoundary, events.contains(where: Self.isCompletedBlock) {
+      enqueue { controller in
+        let authorization = await controller.notifications.authorization()
+        controller.adopt(authorization)
+        if authorization != .authorized { controller.chime.play() }
+      }
     }
     for case .finished(let completed) in events {
       lastFinished = SessionSummary(title: updated.title, plan: updated.plan, completed: completed)
@@ -273,6 +288,6 @@ public final class TimerController {
 
   private static func displayName(_ name: String?, fallback: String) -> String {
     let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    return trimmed.isEmpty ? fallback : trimmed
+    return trimmed.isEmpty ? fallback : Routine.capped(trimmed)
   }
 }

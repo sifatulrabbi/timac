@@ -47,6 +47,8 @@ public struct Routine: Codable, Sendable, Hashable, Identifiable {
     }
   }
 
+  public static let maximumNameLength = 100
+
   public var id: UUID
   public var name: String
   public var blocks: [Block]
@@ -73,6 +75,19 @@ public struct Routine: Codable, Sendable, Hashable, Identifiable {
 
   public var totalDuration: TimeInterval? {
     repetition.cycleCount.map { cycleDuration * Double($0) }
+  }
+
+  public func cappingNames() -> Routine {
+    var capped = self
+    capped.name = Self.capped(name)
+    for index in capped.blocks.indices {
+      capped.blocks[index].name = Self.capped(capped.blocks[index].name)
+    }
+    return capped
+  }
+
+  public static func capped(_ name: String) -> String {
+    String(name.prefix(maximumNameLength))
   }
 
   public var isRunnable: Bool {
