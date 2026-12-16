@@ -66,7 +66,7 @@ struct MenuBarContentTests {
   let defaults = MenuBarSettings()
 
   @Test func idleShowsTheSymbolOnly() {
-    #expect(MenuBarContent(snapshot: nil, settings: defaults) == MenuBarContent(symbolName: "timer", text: nil, isDimmed: false))
+    #expect(MenuBarContent(snapshot: nil, settings: defaults) == MenuBarContent(symbolName: "timer", text: nil, activity: .idle))
   }
 
   @Test func runningFocusBlockShowsRemainingTime() {
@@ -74,7 +74,7 @@ struct MenuBarContentTests {
 
     let content = MenuBarContent(snapshot: session.snapshot(at: t0 + 0.5), settings: defaults)
 
-    #expect(content == MenuBarContent(symbolName: "brain.head.profile", text: "25:00", isDimmed: false, progress: 0, blockKind: .focus))
+    #expect(content == MenuBarContent(symbolName: "brain.head.profile", text: "25:00", activity: .running, progress: 0, blockKind: .focus))
   }
 
   @Test func countdownReportsBlockProgressForTheGlyph() {
@@ -120,14 +120,18 @@ struct MenuBarContentTests {
     #expect(MenuBarContent(snapshot: stopwatch.snapshot(at: t0), settings: defaults).symbolName == "stopwatch")
   }
 
-  @Test func pausedAndAwaitingAreDimmed() {
+  @Test func pausedAndAwaitingAreDimmedAndToldApart() {
     var paused = started(.timer(duration: 600))
     _ = paused.pause(at: t0 + 1)
     var awaiting = started(routine([block("A", 10), block("B", 10)], autoAdvance: false))
     _ = awaiting.advance(to: t0 + 10)
 
-    #expect(MenuBarContent(snapshot: paused.snapshot(at: t0 + 5), settings: defaults).isDimmed)
-    #expect(MenuBarContent(snapshot: awaiting.snapshot(at: t0 + 15), settings: defaults).isDimmed)
+    let pausedContent = MenuBarContent(snapshot: paused.snapshot(at: t0 + 5), settings: defaults)
+    let awaitingContent = MenuBarContent(snapshot: awaiting.snapshot(at: t0 + 15), settings: defaults)
+
+    #expect(pausedContent.isDimmed && pausedContent.activity == .paused)
+    #expect(awaitingContent.isDimmed && awaitingContent.activity == .awaitingUser)
+    #expect(!MenuBarContent(snapshot: started(.timer(duration: 600)).snapshot(at: t0), settings: defaults).isDimmed)
   }
 
   @Test func settingsCanHideSecondsAndPrefixTheBlockName() {

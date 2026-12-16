@@ -18,23 +18,32 @@ public struct MenuBarSettings: Codable, Sendable, Hashable {
 }
 
 public struct MenuBarContent: Sendable, Hashable {
+  public enum Activity: Sendable, Hashable {
+    case idle
+    case running
+    case paused
+    case awaitingUser
+  }
+
   public let symbolName: String
   public let text: String?
-  public let isDimmed: Bool
+  public let activity: Activity
   public let progress: Double?
   public let blockKind: BlockKind?
 
   public static let progressSteps = 60
 
-  public init(symbolName: String, text: String?, isDimmed: Bool, progress: Double? = nil, blockKind: BlockKind? = nil) {
+  public var isDimmed: Bool { activity == .paused || activity == .awaitingUser }
+
+  public init(symbolName: String, text: String?, activity: Activity, progress: Double? = nil, blockKind: BlockKind? = nil) {
     self.symbolName = symbolName
     self.text = text
-    self.isDimmed = isDimmed
+    self.activity = activity
     self.progress = progress
     self.blockKind = blockKind
   }
 
-  public static let idle = MenuBarContent(symbolName: "timer", text: nil, isDimmed: false)
+  public static let idle = MenuBarContent(symbolName: "timer", text: nil, activity: .idle)
 
   public init(snapshot: SessionSnapshot?, settings: MenuBarSettings) {
     guard let snapshot, snapshot.status != .finished else {
@@ -54,7 +63,16 @@ public struct MenuBarContent: Sendable, Hashable {
       progress = Self.quantized(countdown.progress)
       blockKind = countdown.block.kind
     }
-    isDimmed = snapshot.status != .running
+    activity = Self.activity(for: snapshot.status)
+  }
+
+  private static func activity(for status: SessionStatus) -> Activity {
+    switch status {
+    case .running: .running
+    case .paused: .paused
+    case .awaitingUser: .awaitingUser
+    case .finished: .idle
+    }
   }
 
   private static func quantized(_ progress: Double) -> Double {

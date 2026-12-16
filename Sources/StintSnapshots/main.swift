@@ -129,7 +129,7 @@ private struct GlyphSheet: View {
       row(.timer)
       HStack(spacing: 14) {
         glyph(MenuBarContent.idle)
-        glyph(MenuBarContent(symbolName: "stopwatch", text: "12:04", isDimmed: false))
+        glyph(MenuBarContent(symbolName: "stopwatch", text: "12:04", activity: .running))
       }
     }
     .padding(14)
@@ -138,7 +138,7 @@ private struct GlyphSheet: View {
   private func row(_ kind: BlockKind) -> some View {
     HStack(spacing: 14) {
       ForEach(Self.steps, id: \.self) { progress in
-        glyph(MenuBarContent(symbolName: "", text: "25:00", isDimmed: false, progress: progress, blockKind: kind))
+        glyph(MenuBarContent(symbolName: "", text: "25:00", activity: .running, progress: progress, blockKind: kind))
       }
     }
   }
