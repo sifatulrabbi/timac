@@ -1,12 +1,14 @@
+import StintCore
 import Testing
 @testable import StintMac
 
 struct PopoverFocusTests {
-  @Test func aRunningSessionOpensOnTheClockSoSpaceCannotSkipOrStop() {
-    #expect(PopoverFocus.initial(hasSession: true) == .clock)
+  @Test(arguments: [SessionStatus.running, .paused, .awaitingUser])
+  func anActiveSessionPutsFocusOnTheClockSoSpaceCannotPauseSkipOrStop(status: SessionStatus) {
+    #expect(PopoverFocus.target(for: status) == .clock)
   }
 
-  @Test func idleOpensOnTheDurationEntrySoTypingStartsATimer() {
-    #expect(PopoverFocus.initial(hasSession: false) == .durationEntry)
+  @Test func idlePutsFocusOnTheDurationEntrySoTypingStartsATimer() {
+    #expect(PopoverFocus.target(for: nil) == .durationEntry)
   }
 }

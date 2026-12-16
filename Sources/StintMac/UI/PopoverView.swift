@@ -5,8 +5,8 @@ enum PopoverFocus: Hashable {
   case durationEntry
   case clock
 
-  static func initial(hasSession: Bool) -> PopoverFocus {
-    hasSession ? .clock : .durationEntry
+  static func target(for status: SessionStatus?) -> PopoverFocus {
+    status == nil ? .durationEntry : .clock
   }
 }
 
@@ -38,7 +38,11 @@ package struct PopoverView: View {
     .padding(.top, 16)
     .padding(.bottom, 12)
     .frame(width: 340)
-    .defaultFocus($focus, PopoverFocus.initial(hasSession: controller.snapshot != nil))
+    .defaultFocus($focus, PopoverFocus.target(for: controller.snapshot?.status))
+    .onChange(of: controller.snapshot?.status) { _, status in
+      let target = PopoverFocus.target(for: status)
+      Task { @MainActor in focus = target }
+    }
   }
 }
 
