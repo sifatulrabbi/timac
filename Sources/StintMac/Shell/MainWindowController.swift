@@ -3,7 +3,7 @@ import StintCore
 import SwiftUI
 
 @MainActor
-final class MainWindowController: NSObject, NSWindowDelegate {
+package final class MainWindowController: NSObject, NSWindowDelegate {
   private let makeContent: () -> NSViewController
   private var window: NSWindow?
 
@@ -22,7 +22,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     }
   }
 
-  func windowWillClose(_ notification: Notification) {
+  package func windowWillClose(_ notification: Notification) {
     NSApp.setActivationPolicy(.accessory)
   }
 
@@ -40,7 +40,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     return window
   }
 
-  static func makeWindow(content: NSViewController, windowType: NSWindow.Type = NSWindow.self) -> NSWindow {
+  package static func makeWindow(content: NSViewController, windowType: NSWindow.Type = NSWindow.self) -> NSWindow {
     let window = windowType.init(
       contentRect: NSRect(x: 0, y: 0, width: 860, height: 600),
       styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],

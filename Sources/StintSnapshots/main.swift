@@ -1,6 +1,6 @@
 import AppKit
 import StintCore
-@testable import StintMac
+import StintMac
 import SwiftUI
 
 @MainActor

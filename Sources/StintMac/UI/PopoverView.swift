@@ -10,12 +10,17 @@ enum PopoverFocus: Hashable {
   }
 }
 
-struct PopoverView: View {
+package struct PopoverView: View {
   let controller: TimerController
   let actions: ShellActions
   @FocusState private var focus: PopoverFocus?
 
-  var body: some View {
+  package init(controller: TimerController, actions: ShellActions) {
+    self.controller = controller
+    self.actions = actions
+  }
+
+  package var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       if controller.notificationAuthorization == .denied {
         NotificationsDeniedNotice(actions: actions)

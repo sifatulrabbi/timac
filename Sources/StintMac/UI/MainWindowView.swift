@@ -1,25 +1,25 @@
 import StintCore
 import SwiftUI
 
-enum MainSection: Hashable {
+package enum MainSection: Hashable {
   case routine(Routine.ID)
   case pomodoro
   case general
 }
 
-struct MainWindowView: View {
+package struct MainWindowView: View {
   let controller: TimerController
   let actions: ShellActions
   @ViewState private var selection: MainSection?
   @FocusState private var sidebarHasFocus: Bool
 
-  init(controller: TimerController, actions: ShellActions, initialSection: MainSection? = nil) {
+  package init(controller: TimerController, actions: ShellActions, initialSection: MainSection? = nil) {
     self.controller = controller
     self.actions = actions
     _selection = ViewState(initialValue: initialSection ?? controller.routines.first.map { .routine($0.id) } ?? .general)
   }
 
-  var body: some View {
+  package var body: some View {
     HStack(spacing: 0) {
       Sidebar(controller: controller, selection: $selection)
         .focused($sidebarHasFocus)

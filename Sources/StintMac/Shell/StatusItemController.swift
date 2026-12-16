@@ -92,10 +92,10 @@ final class StatusItemController: NSObject {
 }
 
 @MainActor
-enum MenuBarGlyph {
+package enum MenuBarGlyph {
   static let size = NSSize(width: 16, height: 16)
 
-  static func image(for content: MenuBarContent) -> NSImage {
+  package static func image(for content: MenuBarContent) -> NSImage {
     guard let progress = content.progress, let kind = content.blockKind else {
       let symbol = NSImage(systemSymbolName: content.symbolName, accessibilityDescription: "Stint") ?? NSImage()
       symbol.isTemplate = true
