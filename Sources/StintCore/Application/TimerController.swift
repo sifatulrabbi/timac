@@ -77,7 +77,12 @@ public final class TimerController {
   }
 
   public func tick() {
-    perform { $0.advance(to: $1) }
+    readClock()
+    guard var current = session else { return }
+    let statusBefore = current.snapshot(at: now).status
+    let events = current.advance(to: now)
+    let changed = !events.isEmpty || current.snapshot(at: now).status != statusBefore
+    commit(current, events, chimesOnBoundary: true, persists: changed)
   }
 
   public func settle() async {
@@ -190,7 +195,7 @@ public final class TimerController {
     commit(current, events, chimesOnBoundary: true)
   }
 
-  private func commit(_ updated: Session, _ events: [SessionEvent], chimesOnBoundary: Bool) {
+  private func commit(_ updated: Session, _ events: [SessionEvent], chimesOnBoundary: Bool, persists: Bool = true) {
     log(events)
     if chimesOnBoundary, notificationAuthorization != .authorized, events.contains(where: Self.isCompletedBlock) {
       chime.play()
@@ -199,7 +204,7 @@ public final class TimerController {
       lastFinished = SessionSummary(title: updated.title, plan: updated.plan, completed: completed)
     }
     session = updated.isFinished ? nil : updated
-    sessionStore.save(session)
+    if persists { sessionStore.save(session) }
     syncNotifications()
   }
 

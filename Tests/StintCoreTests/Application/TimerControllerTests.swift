@@ -79,16 +79,42 @@ struct TimerControllerSessionTests {
     #expect(controller.menuBar.text == "09:58")
   }
 
-  @Test func tickPersistsTheLastAdvanceSoTheAwayGuardSurvivesRelaunch() async {
+  @Test func ticksThatChangeNothingDoNotRewriteTheSessionFile() async {
     let harness = Harness()
     let controller = await harness.launch()
-    controller.startRoutine(routine([block("A", 40), block("B", 20)]))
+    controller.startRoutine(routine([block("A", 600), block("B", 600)]))
+    let saves = harness.sessionStore.saveCount
 
-    await harness.tick(controller, after: 30)
+    await harness.tick(controller, after: 1)
+    await harness.tick(controller, after: 1)
+
+    #expect(harness.sessionStore.saveCount == saves)
+  }
+
+  @Test func tickThatCrossesABoundaryPersistsTheSession() async {
+    let harness = Harness()
+    let controller = await harness.launch()
+    controller.startRoutine(routine([block("A", 40), block("B", 600)]))
+    let saves = harness.sessionStore.saveCount
+
+    await harness.tick(controller, after: 41)
+
+    #expect(harness.sessionStore.saveCount == saves + 1)
+    #expect(harness.sessionStore.value?.snapshot(at: t0 + 41).countdown?.block.name == "B")
+  }
+
+  @Test func awayGuardHoldsAcrossRelaunchFromTheSessionSavedAtTheLastStateChange() async {
+    let harness = Harness()
+    let controller = await harness.launch()
+    controller.startRoutine(routine([block("A", 600), block("B", 300), block("C", 600)]))
+    await harness.tick(controller, after: 590)
 
     var persisted = harness.sessionStore.value
-    let eventsAfterAShortQuit = persisted?.advance(to: t0 + 85) ?? []
-    #expect(eventsAfterAShortQuit.entries.map(\.blockName) == ["A", "B"])
+    let eventsAfterALongQuit = persisted?.advance(to: t0 + 1000) ?? []
+
+    #expect(eventsAfterALongQuit.entries.map(\.blockName) == ["A"])
+    #expect(persisted?.snapshot(at: t0 + 1000).status == .awaitingUser)
+    #expect(persisted?.snapshot(at: t0 + 1000).countdown?.block.name == "B")
   }
 
   @Test func blockBoundaryIsLoggedToHistory() async {

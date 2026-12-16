@@ -40,12 +40,16 @@ final class FakeNotifications: NotificationScheduler {
 @MainActor
 final class InMemoryStore<Value>: ValueStore {
   var value: Value?
+  var saveCount = 0
 
   init(_ value: Value? = nil) { self.value = value }
 
   func load() -> Value? { value }
 
-  func save(_ value: Value?) { self.value = value }
+  func save(_ value: Value?) {
+    self.value = value
+    saveCount += 1
+  }
 }
 
 @MainActor
