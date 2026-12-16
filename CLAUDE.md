@@ -18,6 +18,7 @@ This machine has Command Line Tools only, no Xcode. There is no `xcodebuild` and
 - `make e2e` drives the real app through `stint://` URLs and reads the status item through System Events, so the terminal needs Accessibility access. It refuses to run while another Stint is running.
 - System Events reports the status item's AX title as the real button title, leading space included (`" Tea 04:59"`), as long as nothing calls `setAccessibilityTitle`. Keep it that way so e2e asserts on what is visible; state that VoiceOver should hear beyond the title (paused, waiting) goes in the AX value.
 - `open` passes the shell environment to the app it launches, so `STINT_HOME=... open -g build/Stint.app` runs a background copy on throwaway data. Use `-g` so nothing comes to the front, and never `open -n` without a URL: a second copy hands off to the first and asks it to show its window.
+- Off-screen snapshots draw windows as inactive, so tinted controls (selected segments, switches) come out grey. The tint (`Theme.lamp`, or the block kind's color on a kind picker) only shows in a live, active window.
 - An app that is not active cannot have a key window, so keyboard focus inside the popover cannot be observed off-screen. Focus rules live in tested pure functions (`PopoverFocus`); confirming them on screen is a manual step.
 
 ## Architecture
@@ -36,7 +37,7 @@ Rules that keep this healthy:
 - No SwiftPM resources (`Bundle.module`): the generated accessor expects the resource bundle at the `.app` root, which breaks code signing. Assets go into `Contents/Resources` through `scripts/bundle.sh` and are read from `Bundle.main`.
 - User data lives under `~/Library/Application Support/Stint`, or under `$STINT_HOME` when that is set. Tests and the e2e script always set `STINT_HOME` to a temp directory. A file that cannot be read is never overwritten: it is set aside under a timestamped name and reported to the popover through `DataFileNotices`.
 - The status item has one render path: `MenuBarLoop` observes the controller, renders `StatusItemLook` and schedules the next tick. Event handlers change state and never render directly.
-- Only one Stint runs at a time. A later launch finds the earlier one (`SingleInstance`), forwards its URLs or a reopen over a distributed notification (`Handoff`) and quits.
+- Only one Stint runs at a time. A later launch finds the earlier one (`SingleInstance`), forwards its URLs or a reopen over a distributed notification (`Handoff`) and quits. For a reopen it also passes activation with `NSRunningApplication.activate(from:)`; without that the earlier copy shows its window but stays inactive, and `NSApp.yieldActivation(to:)` alone was measured not to work for an agent app at launch.
 
 ## Conventions
 
