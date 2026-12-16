@@ -16,7 +16,7 @@ final class StatusItemController: NSObject {
     self.actions = actions
     super.init()
     configureButton()
-    configurePopover()
+    popover.behavior = .transient
     configureContextMenu()
   }
 
@@ -25,9 +25,7 @@ final class StatusItemController: NSObject {
   func render(_ content: MenuBarContent) {
     guard content != renderedContent, let button = statusItem.button else { return }
     renderedContent = content
-    let image = NSImage(systemSymbolName: content.symbolName, accessibilityDescription: "Stint")
-    image?.isTemplate = true
-    button.image = image
+    button.image = MenuBarGlyph.image(for: content)
     button.title = content.text.map { " \($0)" } ?? ""
     button.imagePosition = content.text == nil ? .imageOnly : .imageLeading
     button.appearsDisabled = content.isDimmed
@@ -49,8 +47,7 @@ final class StatusItemController: NSObject {
     render(.idle)
   }
 
-  private func configurePopover() {
-    popover.behavior = .transient
+  private func installFreshPopoverContent() {
     let hosting = NSHostingController(rootView: PopoverView(controller: controller, actions: actions))
     hosting.sizingOptions = .preferredContentSize
     popover.contentViewController = hosting
@@ -76,6 +73,7 @@ final class StatusItemController: NSObject {
       return
     }
     controller.tick()
+    installFreshPopoverContent()
     NSApp.activate()
     popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     popover.contentViewController?.view.window?.makeKey()
@@ -91,4 +89,57 @@ final class StatusItemController: NSObject {
 
   @objc private func openMainWindow() { actions.openMainWindow() }
   @objc private func quit() { actions.quit() }
+}
+
+@MainActor
+enum MenuBarGlyph {
+  static let size = NSSize(width: 16, height: 16)
+
+  static func image(for content: MenuBarContent) -> NSImage {
+    guard let progress = content.progress, let kind = content.blockKind else {
+      let symbol = NSImage(systemSymbolName: content.symbolName, accessibilityDescription: "Stint") ?? NSImage()
+      symbol.isTemplate = true
+      return symbol
+    }
+    let image = NSImage(size: size, flipped: false) { rect in
+      draw(progress: progress, kind: kind, in: rect)
+      return true
+    }
+    image.isTemplate = true
+    image.accessibilityDescription = "Stint"
+    return image
+  }
+
+  private static func draw(progress: Double, kind: BlockKind, in rect: NSRect) {
+    let center = NSPoint(x: rect.midX, y: rect.midY)
+    let radius: CGFloat = 6.75
+    NSColor.black.setStroke()
+    NSColor.black.setFill()
+    let startAngle: CGFloat = 90
+    let endAngle = startAngle - 360 * CGFloat(progress)
+    switch kind {
+    case .focus:
+      let ring = NSBezierPath(ovalIn: NSRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+      ring.lineWidth = 1.5
+      ring.stroke()
+      guard progress > 0 else { return }
+      let pie = NSBezierPath()
+      pie.move(to: center)
+      pie.appendArc(withCenter: center, radius: radius - 2.25, startAngle: startAngle, endAngle: endAngle, clockwise: true)
+      pie.close()
+      pie.fill()
+    case .rest:
+      let track = NSBezierPath(ovalIn: NSRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+      track.lineWidth = 1
+      let dash: [CGFloat] = [1.2, 1.6]
+      track.setLineDash(dash, count: dash.count, phase: 0)
+      track.stroke()
+      guard progress > 0 else { return }
+      let arc = NSBezierPath()
+      arc.appendArc(withCenter: center, radius: radius - 1.25, startAngle: startAngle, endAngle: endAngle, clockwise: true)
+      arc.lineWidth = 2.5
+      arc.lineCapStyle = .butt
+      arc.stroke()
+    }
+  }
 }

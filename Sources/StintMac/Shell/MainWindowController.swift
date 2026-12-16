@@ -15,24 +15,43 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     let window = self.window ?? makeWindow()
     self.window = window
     NSApp.setActivationPolicy(.regular)
-    window.makeKeyAndOrderFront(nil)
-    NSApp.activate()
+    bringToFront(window)
+    DispatchQueue.main.async { [weak self] in
+      guard let window = self?.window, window.isVisible, !NSApp.isActive || !window.isKeyWindow else { return }
+      self?.bringToFront(window)
+    }
   }
 
   func windowWillClose(_ notification: Notification) {
     NSApp.setActivationPolicy(.accessory)
   }
 
+  private func bringToFront(_ window: NSWindow) {
+    NSApp.activate()
+    window.makeKeyAndOrderFront(nil)
+    window.orderFrontRegardless()
+  }
+
   private func makeWindow() -> NSWindow {
-    let window = NSWindow(contentViewController: makeContent())
-    window.title = "Stint"
-    window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-    window.setContentSize(NSSize(width: 760, height: 520))
-    window.contentMinSize = NSSize(width: 640, height: 420)
-    window.isReleasedWhenClosed = false
+    let window = Self.makeWindow(content: makeContent())
     window.setFrameAutosaveName("StintMainWindow")
     window.delegate = self
     if !window.setFrameUsingName("StintMainWindow") { window.center() }
+    return window
+  }
+
+  static func makeWindow(content: NSViewController, windowType: NSWindow.Type = NSWindow.self) -> NSWindow {
+    let window = windowType.init(
+      contentRect: NSRect(x: 0, y: 0, width: 860, height: 600),
+      styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+      backing: .buffered, defer: false)
+    window.contentViewController = content
+    window.title = "Stint"
+    window.titleVisibility = .hidden
+    window.titlebarAppearsTransparent = true
+    window.setContentSize(NSSize(width: 860, height: 600))
+    window.contentMinSize = NSSize(width: 720, height: 500)
+    window.isReleasedWhenClosed = false
     return window
   }
 }
