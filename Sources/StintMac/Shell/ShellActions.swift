@@ -6,6 +6,7 @@ package struct ShellActions {
   var openSettings: () -> Void
   var quit: () -> Void
   var openNotificationSettings: () -> Void
+  var revealInFinder: (URL) -> Void
   var isLaunchAtLoginEnabled: () -> Bool
   var setLaunchAtLogin: (Bool) -> Void
 
@@ -14,6 +15,7 @@ package struct ShellActions {
     openSettings: {},
     quit: {},
     openNotificationSettings: {},
+    revealInFinder: { _ in },
     isLaunchAtLoginEnabled: { false },
     setLaunchAtLogin: { _ in })
 }

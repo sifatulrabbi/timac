@@ -8,23 +8,34 @@ final class JSONFileStore<Value: Codable>: ValueStore {
   let file: URL
   private let decode: Decode
   private let now: () -> Date
+  private let report: (DataFileIssue) -> Void
   private var keepsOriginalBeforeNextSave = false
 
-  convenience init(file: URL, now: @escaping () -> Date = Date.init) {
-    self.init(file: file, now: now) { decoder, data in
+  convenience init(file: URL, now: @escaping () -> Date = Date.init, report: @escaping (DataFileIssue) -> Void = { _ in }) {
+    self.init(file: file, now: now, report: report) { decoder, data in
       (try decoder.decode(Value.self, from: data), true)
     }
   }
 
-  init(file: URL, now: @escaping () -> Date = Date.init, decode: @escaping Decode) {
+  init(
+    file: URL,
+    now: @escaping () -> Date = Date.init,
+    report: @escaping (DataFileIssue) -> Void = { _ in },
+    decode: @escaping Decode
+  ) {
     self.file = file
     self.now = now
+    self.report = report
     self.decode = decode
   }
 
-  static func list<Element: Codable>(file: URL, now: @escaping () -> Date = Date.init) -> JSONFileStore<[Element]>
+  static func list<Element: Codable>(
+    file: URL,
+    now: @escaping () -> Date = Date.init,
+    report: @escaping (DataFileIssue) -> Void = { _ in }
+  ) -> JSONFileStore<[Element]>
   where Value == [Element] {
-    JSONFileStore(file: file, now: now) { decoder, data in
+    JSONFileStore(file: file, now: now, report: report) { decoder, data in
       let list = try decoder.decode(SkippingUndecodableElements<Element>.self, from: data)
       return (list.elements, list.skipped == 0)
     }
@@ -38,6 +49,7 @@ final class JSONFileStore<Value: Codable>: ValueStore {
       return .missing
     } catch {
       storageLog.error("Reading \(self.path, privacy: .public) failed: \(error, privacy: .public)")
+      report(DataFileIssue(file: file.lastPathComponent, kind: .cannotOpen))
       return .unreadable
     }
     do {
@@ -45,6 +57,7 @@ final class JSONFileStore<Value: Codable>: ValueStore {
       if !decoded.isComplete {
         storageLog.error("\(self.path, privacy: .public) has entries this version cannot read; they are skipped")
         keepsOriginalBeforeNextSave = true
+        report(DataFileIssue(file: file.lastPathComponent, kind: .partlyRead))
       }
       return .found(decoded.value)
     } catch {
@@ -97,6 +110,7 @@ final class JSONFileStore<Value: Codable>: ValueStore {
         try FileManager.default.moveItem(at: file, to: destination)
       }
       storageLog.error("Kept \(self.path, privacy: .public) as \(destination.lastPathComponent, privacy: .public)")
+      report(DataFileIssue(file: file.lastPathComponent, kind: .setAside(keptAs: destination.lastPathComponent)))
     } catch {
       storageLog.error("Setting \(self.path, privacy: .public) aside failed: \(error, privacy: .public)")
     }

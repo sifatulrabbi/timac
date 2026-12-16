@@ -6,6 +6,7 @@ import SwiftUI
 @MainActor
 final class StatusItemController: NSObject {
   private let controller: TimerController
+  private let notices: DataFileNotices
   private let actions: ShellActions
   private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   private let popover = NSPopover()
@@ -13,8 +14,9 @@ final class StatusItemController: NSObject {
   private var renderedContent: MenuBarContent?
   private var pressesWhenPopoverClosed: UInt32?
 
-  init(controller: TimerController, actions: ShellActions) {
+  init(controller: TimerController, notices: DataFileNotices, actions: ShellActions) {
     self.controller = controller
+    self.notices = notices
     self.actions = actions
     super.init()
     configureButton()
@@ -47,7 +49,7 @@ final class StatusItemController: NSObject {
   }
 
   private func installFreshPopoverContent() {
-    let hosting = NSHostingController(rootView: PopoverView(controller: controller, actions: actions))
+    let hosting = NSHostingController(rootView: PopoverView(controller: controller, notices: notices, actions: actions))
     hosting.sizingOptions = .preferredContentSize
     popover.contentViewController = hosting
   }

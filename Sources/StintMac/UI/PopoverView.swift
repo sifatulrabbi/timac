@@ -12,16 +12,22 @@ enum PopoverFocus: Hashable {
 
 package struct PopoverView: View {
   let controller: TimerController
+  let notices: DataFileNotices
   let actions: ShellActions
   @FocusState private var focus: PopoverFocus?
 
-  package init(controller: TimerController, actions: ShellActions) {
+  package init(controller: TimerController, notices: DataFileNotices, actions: ShellActions) {
     self.controller = controller
+    self.notices = notices
     self.actions = actions
   }
 
   package var body: some View {
     VStack(alignment: .leading, spacing: 0) {
+      if !notices.issues.isEmpty {
+        DataFileNotice(notices: notices, actions: actions)
+          .padding(.bottom, 14)
+      }
       if controller.notificationAuthorization == .denied {
         NotificationsDeniedNotice(actions: actions)
           .padding(.bottom, 14)
@@ -64,6 +70,45 @@ private struct NotificationsDeniedNotice: View {
           .buttonStyle(.link)
           .font(.system(size: 11))
           .focusable(false)
+      }
+    }
+    .padding(10)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+  }
+}
+
+private struct DataFileNotice: View {
+  let notices: DataFileNotices
+  let actions: ShellActions
+
+  var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 8) {
+      Image(systemName: "doc.badge.exclamationmark")
+        .foregroundStyle(.secondary)
+      VStack(alignment: .leading, spacing: 3) {
+        Text(notices.issues.count == 1 ? "A data file needed attention" : "Some data files needed attention")
+          .font(.system(size: 12, weight: .semibold))
+        ForEach(notices.issues, id: \.self) { issue in
+          Text(issue.message)
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        Text("In \((notices.directory.path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath)")
+          .font(.system(size: 11))
+          .foregroundStyle(.tertiary)
+          .lineLimit(1)
+          .truncationMode(.middle)
+        HStack(spacing: 12) {
+          if let first = notices.issues.first {
+            Button("Show in Finder") { actions.revealInFinder(notices.location(of: first)) }
+          }
+          Button("Dismiss") { notices.dismiss() }
+        }
+        .buttonStyle(.link)
+        .font(.system(size: 11))
+        .focusable(false)
       }
     }
     .padding(10)

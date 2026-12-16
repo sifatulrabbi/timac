@@ -28,7 +28,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       NSApp.terminate(nil)
       return
     }
-    let controller = AppComposition.makeController()
+    let notices = DataFileNotices(directory: DataDirectory.resolve())
+    let controller = AppComposition.makeController(dataDirectory: notices.directory, notices: notices)
     let actions = makeActions()
     self.controller = controller
     let navigation = MainWindowNavigation.opening(controller)
@@ -36,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     mainWindow = MainWindowController { [controller] in
       NSHostingController(rootView: MainWindowView(controller: controller, actions: actions, navigation: navigation))
     }
-    let statusItem = StatusItemController(controller: controller, actions: actions)
+    let statusItem = StatusItemController(controller: controller, notices: notices, actions: actions)
     let ticker = Ticker { [weak self] in self?.tick() }
     self.statusItem = statusItem
     self.ticker = ticker
@@ -93,6 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(bundleID)")!
         NSWorkspace.shared.open(url)
       },
+      revealInFinder: { NSWorkspace.shared.activateFileViewerSelecting([$0]) },
       isLaunchAtLoginEnabled: { LaunchAtLogin.isEnabled },
       setLaunchAtLogin: { LaunchAtLogin.setEnabled($0) })
   }

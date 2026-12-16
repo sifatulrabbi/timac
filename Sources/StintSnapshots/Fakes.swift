@@ -1,5 +1,6 @@
 import Foundation
 import StintCore
+import StintMac
 
 @MainActor
 final class FixedClock: WallClock {
@@ -59,6 +60,8 @@ struct Fixture {
 
   let clock = FixedClock(morning)
   let controller: TimerController
+  let notices = DataFileNotices(
+    directory: FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Application Support/Stint"))
 
   init(authorization: NotificationAuthorization = .authorized, focusEarlierToday: TimeInterval = 0) {
     let history: [TimeEntry] =

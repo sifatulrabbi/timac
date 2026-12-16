@@ -68,6 +68,9 @@ enum Scenarios {
       fixture.advance(by: 10 * 60 + 5)
     },
     popover("popover-notifications-denied", authorization: .denied) { _ in },
+    popover("popover-data-file-set-aside") { fixture in
+      fixture.notices.record(DataFileIssue(file: "routines.json", kind: .setAside(keptAs: "routines.json.corrupt-20261216T091500Z")))
+    },
     window("window-routine-editor") { fixture in
       .routine(fixture.controller.routines[1].id)
     },
@@ -83,6 +86,12 @@ enum Scenarios {
         repetition: .times(3), autoAdvance: false)
       routine.name = "Morning"
       fixture.controller.createRoutine(routine)
+      return .routine(routine.id)
+    },
+    window("window-routine-editor-name-missing") { fixture in
+      var routine = fixture.controller.routines[1]
+      routine.name = ""
+      fixture.controller.updateRoutine(routine)
       return .routine(routine.id)
     },
     window("window-pomodoro") { _ in .pomodoro },
@@ -101,7 +110,7 @@ enum Scenarios {
       let fixture = Fixture(authorization: authorization, focusEarlierToday: focusEarlierToday)
       setUp(fixture)
       await fixture.settle()
-      return AnyView(PopoverView(controller: fixture.controller, actions: .inert))
+      return AnyView(PopoverView(controller: fixture.controller, notices: fixture.notices, actions: .inert))
     }
   }
 
