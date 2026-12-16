@@ -1,4 +1,5 @@
 import AppKit
+import CoreGraphics
 import StintCore
 import SwiftUI
 
@@ -10,6 +11,7 @@ final class StatusItemController: NSObject {
   private let popover = NSPopover()
   private let contextMenu = NSMenu()
   private var renderedContent: MenuBarContent?
+  private var pressesWhenPopoverClosed: UInt32?
 
   init(controller: TimerController, actions: ShellActions) {
     self.controller = controller
@@ -17,6 +19,7 @@ final class StatusItemController: NSObject {
     super.init()
     configureButton()
     popover.behavior = .transient
+    popover.delegate = self
     configureContextMenu()
   }
 
@@ -61,15 +64,24 @@ final class StatusItemController: NSObject {
 
   @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
     let event = NSApp.currentEvent
-    let wantsMenu = event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
-    wantsMenu ? showContextMenu() : togglePopover(sender)
+    let action = StatusItemClick.action(
+      wantsMenu: event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true,
+      isPopoverShown: popover.isShown,
+      pressesNow: Self.leftMousePresses(),
+      pressesWhenPopoverClosed: pressesWhenPopoverClosed)
+    switch action {
+    case .showMenu: showContextMenu()
+    case .openPopover: openPopover(sender)
+    case .closePopover: popover.performClose(nil)
+    case .nothing: break
+    }
   }
 
-  private func togglePopover(_ button: NSStatusBarButton) {
-    if popover.isShown {
-      popover.performClose(nil)
-      return
-    }
+  private static func leftMousePresses() -> UInt32 {
+    CGEventSource.counterForEventType(.combinedSessionState, eventType: .leftMouseDown)
+  }
+
+  private func openPopover(_ button: NSStatusBarButton) {
     controller.tick()
     installFreshPopoverContent()
     NSApp.activate()
@@ -88,6 +100,25 @@ final class StatusItemController: NSObject {
   @objc private func openMainWindow() { actions.openMainWindow() }
   @objc private func openSettings() { actions.openSettings() }
   @objc private func quit() { actions.quit() }
+}
+
+extension StatusItemController: NSPopoverDelegate {
+  func popoverWillClose(_ notification: Notification) {
+    pressesWhenPopoverClosed = Self.leftMousePresses()
+  }
+}
+
+enum StatusItemClick: Equatable {
+  case showMenu
+  case openPopover
+  case closePopover
+  case nothing
+
+  static func action(wantsMenu: Bool, isPopoverShown: Bool, pressesNow: UInt32, pressesWhenPopoverClosed: UInt32?) -> StatusItemClick {
+    if wantsMenu { return .showMenu }
+    if isPopoverShown { return .closePopover }
+    return pressesNow == pressesWhenPopoverClosed ? .nothing : .openPopover
+  }
 }
 
 struct StatusItemLook: Equatable {
