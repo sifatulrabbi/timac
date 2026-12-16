@@ -1,0 +1,3 @@
+import StintMac
+
+StintMac.run()
