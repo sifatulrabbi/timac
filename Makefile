@@ -5,7 +5,7 @@ ifeq ($(shell xcode-select -p),$(CLT))
 TEST_FLAGS := -Xswiftc -plugin-path -Xswiftc $(TESTING_PLUGINS)
 endif
 
-.PHONY: build test app run e2e snapshots icon clean
+.PHONY: build test app run install e2e snapshots icon clean
 
 build:
 	swift build
@@ -18,6 +18,12 @@ app:
 
 run: app
 	open build/Stint.app
+
+INSTALL_DIR ?= /Applications
+
+install: app
+	rm -rf "$(INSTALL_DIR)/Stint.app"
+	cp -R build/Stint.app "$(INSTALL_DIR)/Stint.app"
 
 e2e: app
 	./scripts/e2e.sh
