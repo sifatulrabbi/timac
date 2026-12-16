@@ -2,17 +2,17 @@
 import PackageDescription
 
 let package = Package(
-  name: "Stint",
+  name: "Timac",
   platforms: [.macOS(.v26)],
   products: [
-    .executable(name: "Stint", targets: ["Stint"]),
+    .executable(name: "Timac", targets: ["Timac"]),
   ],
   targets: [
-    .target(name: "StintCore"),
-    .target(name: "StintMac", dependencies: ["StintCore"]),
-    .executableTarget(name: "Stint", dependencies: ["StintMac"]),
-    .executableTarget(name: "StintSnapshots", dependencies: ["StintMac", "StintCore"]),
-    .testTarget(name: "StintCoreTests", dependencies: ["StintCore"]),
-    .testTarget(name: "StintMacTests", dependencies: ["StintMac"]),
+    .target(name: "TimacCore"),
+    .target(name: "TimacMac", dependencies: ["TimacCore"]),
+    .executableTarget(name: "Timac", dependencies: ["TimacMac"]),
+    .executableTarget(name: "TimacSnapshots", dependencies: ["TimacMac", "TimacCore"]),
+    .testTarget(name: "TimacCoreTests", dependencies: ["TimacCore"]),
+    .testTarget(name: "TimacMacTests", dependencies: ["TimacMac"]),
   ]
 )

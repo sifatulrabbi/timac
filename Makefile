@@ -17,13 +17,13 @@ app:
 	./scripts/bundle.sh
 
 run: app
-	open build/Stint.app
+	open build/Timac.app
 
 INSTALL_DIR ?= /Applications
 
 install: app
-	rm -rf "$(INSTALL_DIR)/Stint.app"
-	cp -R build/Stint.app "$(INSTALL_DIR)/Stint.app"
+	rm -rf "$(INSTALL_DIR)/Timac.app"
+	cp -R build/Timac.app "$(INSTALL_DIR)/Timac.app"
 
 e2e: app
 	./scripts/e2e.sh
@@ -31,8 +31,8 @@ e2e: app
 SNAPSHOTS_DIR ?= build/snapshots
 
 snapshots:
-	swift build --product StintSnapshots
-	"$$(swift build --show-bin-path)/StintSnapshots" "$(SNAPSHOTS_DIR)"
+	swift build --product TimacSnapshots
+	"$$(swift build --show-bin-path)/TimacSnapshots" "$(SNAPSHOTS_DIR)"
 
 clean:
 	rm -rf .build build

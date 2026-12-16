@@ -3,14 +3,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 CONFIG="${CONFIG:-release}"
-APP="build/Stint.app"
+APP="build/Timac.app"
 
-swift build -c "$CONFIG" --product Stint
+swift build -c "$CONFIG" --product Timac
 BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN_DIR/Stint" "$APP/Contents/MacOS/Stint"
+cp "$BIN_DIR/Timac" "$APP/Contents/MacOS/Timac"
 cp Support/Info.plist "$APP/Contents/Info.plist"
 find Support/Resources -type f ! -name .gitkeep -exec cp {} "$APP/Contents/Resources/" \;
 
@@ -33,7 +33,7 @@ sign_with() {
   wait "$pid"
 }
 
-IDENTITY="${STINT_SIGN_IDENTITY:-$(detect_identity)}"
+IDENTITY="${TIMAC_SIGN_IDENTITY:-$(detect_identity)}"
 if [ -n "$IDENTITY" ] && sign_with "$IDENTITY"; then
   echo "Signed with: $IDENTITY"
 else

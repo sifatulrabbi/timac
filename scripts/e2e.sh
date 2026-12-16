@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP="$PWD/build/Stint.app"
-BIN="$APP/Contents/MacOS/Stint"
+APP="$PWD/build/Timac.app"
+BIN="$APP/Contents/MacOS/Timac"
 CHECKS=0
 PID=""
 
@@ -11,13 +11,13 @@ if [ ! -x "$BIN" ]; then
   echo "e2e: $APP is missing; run 'make app' first" >&2
   exit 1
 fi
-if RUNNING="$(pgrep -x Stint)"; then
-  echo "e2e: refusing to run: Stint is already running (pid $(echo $RUNNING)) and this script did not launch it. Quit it first." >&2
+if RUNNING="$(pgrep -x Timac)"; then
+  echo "e2e: refusing to run: Timac is already running (pid $(echo $RUNNING)) and this script did not launch it. Quit it first." >&2
   exit 1
 fi
 
-STINT_HOME="$(mktemp -d "${TMPDIR:-/tmp}/stint-e2e.XXXXXX")"
-export STINT_HOME
+TIMAC_HOME="$(mktemp -d "${TMPDIR:-/tmp}/timac-e2e.XXXXXX")"
+export TIMAC_HOME
 
 quit_app() {
   [ -n "$PID" ] || return 0
@@ -29,11 +29,11 @@ quit_app() {
 cleanup() {
   local status=$?
   quit_app
-  if [ "$status" -ne 0 ] && [ -f "$STINT_HOME/stint.log" ]; then
+  if [ "$status" -ne 0 ] && [ -f "$TIMAC_HOME/timac.log" ]; then
     echo "--- app output ---" >&2
-    cat "$STINT_HOME/stint.log" >&2
+    cat "$TIMAC_HOME/timac.log" >&2
   fi
-  rm -rf "$STINT_HOME"
+  rm -rf "$TIMAC_HOME"
   exit "$status"
 }
 trap cleanup EXIT
@@ -83,38 +83,38 @@ title_matches() { [[ "$(menu_bar_title)" =~ $1 ]]; }
 title_is_idle() { local title; title="$(menu_bar_title)" && [ -z "$title" ]; }
 state_is() { local state; state="$(menu_bar_state)" && [ "$state" = "$1" ]; }
 status_item_exists() { menu_bar_title >/dev/null; }
-session_saved() { [ -f "$STINT_HOME/session.json" ]; }
-no_session_saved() { [ ! -f "$STINT_HOME/session.json" ]; }
+session_saved() { [ -f "$TIMAC_HOME/session.json" ]; }
+no_session_saved() { [ ! -f "$TIMAC_HOME/session.json" ]; }
 
 saved_session_is_running() {
-  jq -e '(.sequence.run // .stopwatch.run // {}) | has("runningSince")' "$STINT_HOME/session.json" >/dev/null
+  jq -e '(.sequence.run // .stopwatch.run // {}) | has("runningSince")' "$TIMAC_HOME/session.json" >/dev/null
 }
 
 saved_session_is_paused() { session_saved && ! saved_session_is_running; }
 
 history_has() {
   jq -e --arg block "$1" --arg outcome "$2" 'select(.blockName == $block and .outcome == $outcome)' \
-    "$STINT_HOME/history.jsonl" >/dev/null 2>&1
+    "$TIMAC_HOME/history.jsonl" >/dev/null 2>&1
 }
 
 launch() {
-  "$BIN" >>"$STINT_HOME/stint.log" 2>&1 &
+  "$BIN" >>"$TIMAC_HOME/timac.log" 2>&1 &
   PID=$!
   wait_until 10 "app launches and shows its status item" status_item_exists
 }
 
 send() {
-  open -g -a "$APP" "stint://$1"
+  open -g -a "$APP" "timac://$1"
   local instances
-  instances="$(pgrep -x Stint | wc -l | tr -d ' ')"
-  [ "$instances" = 1 ] || fail "stint://$1 started a second Stint instead of reaching the one under test"
+  instances="$(pgrep -x Timac | wc -l | tr -d ' ')"
+  [ "$instances" = 1 ] || fail "timac://$1 started a second Timac instead of reaching the one under test"
 }
 
 seed_data() {
-  cat >"$STINT_HOME/settings.json" <<'JSON'
+  cat >"$TIMAC_HOME/settings.json" <<'JSON'
 { "menuBar": { "showsSeconds": true, "showsBlockName": true } }
 JSON
-  cat >"$STINT_HOME/routines.json" <<'JSON'
+  cat >"$TIMAC_HOME/routines.json" <<'JSON'
 [
   {
     "id": "6D1F2C9A-0B7E-4C1A-9D55-3E2A1B0C4D01",
@@ -135,10 +135,10 @@ idle_shows_no_time() {
   no_session_saved && pass "idle has no saved session" || fail "idle has no saved session"
 }
 
-only_the_first_instance_runs() { [ "$(pgrep -x Stint | tr '\n' ' ')" = "$PID " ]; }
+only_the_first_instance_runs() { [ "$(pgrep -x Timac | tr '\n' ' ')" = "$PID " ]; }
 
 second_copy_hands_off_and_quits() {
-  open -n -g -a "$APP" "stint://timer?duration=30s&name=Handoff"
+  open -n -g -a "$APP" "timac://timer?duration=30s&name=Handoff"
   wait_until 5 "a second copy hands its URL to the running one" title_matches '^ Handoff 00:'
   wait_until 5 "the second copy quits, leaving the first running" only_the_first_instance_runs
   send "stop"
@@ -203,7 +203,7 @@ relaunch_restores_remaining_time_on_wall_clock() {
   before="$(remaining_seconds "$(menu_bar_title)")"
   quit_at=$SECONDS
   quit_app
-  pgrep -x Stint >/dev/null && fail "app quit" || pass "app quit mid-session"
+  pgrep -x Timac >/dev/null && fail "app quit" || pass "app quit mid-session"
   session_saved && pass "session survives quitting" || fail "session survives quitting"
   sleep 4
   launch
