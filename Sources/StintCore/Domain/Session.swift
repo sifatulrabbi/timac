@@ -1,7 +1,7 @@
 import Foundation
 
 public struct Session: Codable, Sendable, Hashable, Identifiable {
-  public enum Plan: Codable, Sendable, Hashable {
+  public enum Plan: Sendable, Hashable {
     case stopwatch
     case routine(Routine)
   }
@@ -206,18 +206,54 @@ public struct Session: Codable, Sendable, Hashable, Identifiable {
     isFinished = true
     return .finished(completed: completed)
   }
+
+  private enum CodingKeys: String, CodingKey {
+    case id, isFinished, lastAdvancedAt, stopwatch, sequence
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    id = try container.decode(UUID.self, forKey: .id)
+    isFinished = try container.decode(Bool.self, forKey: .isFinished)
+    lastAdvancedAt = try container.decode(Date.self, forKey: .lastAdvancedAt)
+    if let stopwatch = try container.decodeIfPresent(StopwatchProgress.self, forKey: .stopwatch) {
+      mode = .stopwatch(stopwatch)
+    } else {
+      let sequence = try container.decode(RoutineProgress.self, forKey: .sequence)
+      guard sequence.isValid else {
+        throw DecodingError.dataCorruptedError(
+          forKey: .sequence, in: container, debugDescription: "The routine cannot run from this position")
+      }
+      mode = .sequence(sequence)
+    }
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(id, forKey: .id)
+    try container.encode(isFinished, forKey: .isFinished)
+    try container.encode(lastAdvancedAt, forKey: .lastAdvancedAt)
+    switch mode {
+    case .stopwatch(let progress): try container.encode(progress, forKey: .stopwatch)
+    case .sequence(let progress): try container.encode(progress, forKey: .sequence)
+    }
+  }
 }
 
 extension Session {
-  enum Mode: Codable, Sendable, Hashable {
+  enum Mode: Sendable, Hashable {
     case stopwatch(StopwatchProgress)
     case sequence(RoutineProgress)
   }
 
   struct ActiveTime: Codable, Sendable, Hashable {
     let startedAt: Date
-    private var closed: [CodableInterval] = []
+    private var closedIntervals: [CodableInterval] = []
     private(set) var runningSince: Date?
+
+    private enum CodingKeys: String, CodingKey {
+      case startedAt, closedIntervals, runningSince
+    }
 
     init(startingAt instant: Date) {
       startedAt = instant
@@ -227,7 +263,7 @@ extension Session {
     var isRunning: Bool { runningSince != nil }
 
     var activeBeforeRunning: TimeInterval {
-      closed.reduce(0) { $0 + $1.interval.duration }
+      closedIntervals.reduce(0) { $0 + $1.interval.duration }
     }
 
     func active(at instant: Date) -> TimeInterval {
@@ -235,7 +271,7 @@ extension Session {
     }
 
     func intervals(closingAt instant: Date) -> [DateInterval] {
-      var intervals = closed.map(\.interval)
+      var intervals = closedIntervals.map(\.interval)
       if let runningSince, instant > runningSince {
         intervals.append(DateInterval(start: runningSince, end: instant))
       }
@@ -249,7 +285,7 @@ extension Session {
     mutating func pause(at instant: Date) {
       guard let runningSince else { return }
       if instant > runningSince {
-        closed.append(CodableInterval(DateInterval(start: runningSince, end: instant)))
+        closedIntervals.append(CodableInterval(DateInterval(start: runningSince, end: instant)))
       }
       self.runningSince = nil
     }
@@ -263,6 +299,10 @@ extension Session {
   struct StopwatchProgress: Codable, Sendable, Hashable {
     var run: ActiveTime
     var laps: [TimeInterval] = []
+
+    private enum CodingKeys: String, CodingKey {
+      case run, laps
+    }
 
     init(startingAt instant: Date) {
       run = ActiveTime(startingAt: instant)
@@ -288,6 +328,18 @@ extension Session {
     var cycleIndex = 0
     var addedTime: TimeInterval = 0
     var run: ActiveTime?
+
+    private enum CodingKeys: String, CodingKey {
+      case routine, blockIndex, cycleIndex, addedTime, run
+    }
+
+    var isValid: Bool {
+      routine.isRunnable
+        && routine.blocks.indices.contains(blockIndex)
+        && cycleIndex >= 0
+        && cycleIndex < (routine.repetition.cycleCount ?? Int.max)
+        && addedTime.isFinite
+    }
 
     init(routine: Routine, startingAt instant: Date) {
       self.routine = routine
