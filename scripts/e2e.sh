@@ -78,7 +78,7 @@ session_saved() { [ -f "$STINT_HOME/session.json" ]; }
 no_session_saved() { [ ! -f "$STINT_HOME/session.json" ]; }
 
 saved_session_is_running() {
-  jq -e '[.. | objects | select(has("activeBeforeRunning"))][0] | has("runningSince")' "$STINT_HOME/session.json" >/dev/null
+  jq -e '(.sequence.run // .stopwatch.run // {}) | has("runningSince")' "$STINT_HOME/session.json" >/dev/null
 }
 
 saved_session_is_paused() { session_saved && ! saved_session_is_running; }
@@ -111,7 +111,7 @@ JSON
     "id": "6D1F2C9A-0B7E-4C1A-9D55-3E2A1B0C4D01",
     "name": "E2E Relay",
     "autoAdvance": true,
-    "repetition": { "once": {} },
+    "repetition": "once",
     "blocks": [
       { "id": "6D1F2C9A-0B7E-4C1A-9D55-3E2A1B0C4D02", "name": "Alpha", "kind": "focus", "duration": 3 },
       { "id": "6D1F2C9A-0B7E-4C1A-9D55-3E2A1B0C4D03", "name": "Beta", "kind": "rest", "duration": 3 }
