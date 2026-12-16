@@ -45,6 +45,7 @@ package struct MainWindowView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
     .defaultFocus($sidebarHasFocus, true)
+    .tint(Theme.lamp)
     .frame(minWidth: 720, minHeight: 500)
   }
 
@@ -401,6 +402,7 @@ private struct BlockRow: View {
         .pickerStyle(.segmented)
         .labelsHidden()
         .controlSize(.small)
+        .tint(Theme.fill(block.kind))
         .frame(width: 104)
         TextField(
           RoutineDraft.defaultName(for: block.kind),

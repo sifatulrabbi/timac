@@ -44,6 +44,7 @@ package struct PopoverView: View {
     .padding(.top, 16)
     .padding(.bottom, 12)
     .frame(width: 340)
+    .tint(Theme.lamp)
     .defaultFocus($focus, PopoverFocus.target(for: controller.snapshot?.status))
     .onChange(of: controller.snapshot?.status) { _, status in
       let target = PopoverFocus.target(for: status)
@@ -67,7 +68,8 @@ private struct NotificationsDeniedNotice: View {
           .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
         Button("Turn them on in System Settings") { actions.openNotificationSettings() }
-          .buttonStyle(.link)
+          .buttonStyle(.plain)
+          .foregroundStyle(Theme.lampInk)
           .font(.system(size: 11))
           .focusable(false)
       }
@@ -106,7 +108,8 @@ private struct DataFileNotice: View {
           }
           Button("Dismiss") { notices.dismiss() }
         }
-        .buttonStyle(.link)
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.lampInk)
         .font(.system(size: 11))
         .focusable(false)
       }
@@ -476,7 +479,7 @@ private struct IdleView: View {
         .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
         .overlay {
           RoundedRectangle(cornerRadius: 8)
-            .strokeBorder(focus.wrappedValue == .durationEntry ? Color.accentColor.opacity(0.6) : .clear, lineWidth: 1)
+            .strokeBorder(focus.wrappedValue == .durationEntry ? Theme.lamp.opacity(0.6) : .clear, lineWidth: 1)
         }
       if let typedDuration {
         Button("Start \(DurationFormat.compact(typedDuration))", action: startTypedTimer)
