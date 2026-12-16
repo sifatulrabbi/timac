@@ -81,6 +81,7 @@ private struct EmptyDetail: View {
 private struct Sidebar: View {
   let controller: TimerController
   @Binding var selection: MainSection?
+  @ViewState private var routinePendingDeletion: Routine?
 
   private var order: [MainSection] {
     controller.routines.map { .routine($0.id) } + [.pomodoro, .general]
@@ -105,7 +106,7 @@ private struct Sidebar: View {
               Button("Move down") { move(index, by: 1) }
                 .disabled(index == controller.routines.count - 1)
               Divider()
-              Button("Delete \(routine.name)", role: .destructive) { delete(routine) }
+              Button("Delete \(routine.name)…", role: .destructive) { routinePendingDeletion = routine }
             }
           }
           heading("Settings")
@@ -138,6 +139,7 @@ private struct Sidebar: View {
     .focusable()
     .focusEffectDisabled()
     .onMoveCommand(perform: moveSelection)
+    .confirmsDeletion(of: $routinePendingDeletion, perform: delete)
   }
 
   private func heading(_ title: String) -> some View {
@@ -170,8 +172,8 @@ private struct Sidebar: View {
     draft.addBlock()
     draft.addBlock()
     draft.addBlock()
-    controller.createRoutine(draft.saved)
-    selection = .routine(draft.saved.id)
+    controller.createRoutine(draft.routine)
+    selection = .routine(draft.routine.id)
   }
 
   private func delete(_ routine: Routine) {
@@ -209,11 +211,25 @@ private struct SidebarRow<Content: View>: View {
   }
 }
 
+extension View {
+  func confirmsDeletion(of routine: Binding<Routine?>, perform delete: @escaping (Routine) -> Void) -> some View {
+    confirmationDialog(
+      "Delete \(routine.wrappedValue?.name ?? "this routine")?",
+      isPresented: Binding(get: { routine.wrappedValue != nil }, set: { if !$0 { routine.wrappedValue = nil } }),
+      presenting: routine.wrappedValue
+    ) { doomed in
+      Button("Delete routine", role: .destructive) { delete(doomed) }
+    } message: { _ in
+      Text("Its history stays. This cannot be undone.")
+    }
+  }
+}
+
 private struct RoutineEditor: View {
   let controller: TimerController
   let onDelete: () -> Void
   @ViewState private var draft: RoutineDraft
-  @ViewState private var confirmsDelete = false
+  @ViewState private var routinePendingDeletion: Routine?
 
   init(routine: Routine, controller: TimerController, onDelete: @escaping () -> Void) {
     self.controller = controller
@@ -255,22 +271,21 @@ private struct RoutineEditor: View {
       Divider()
       footer
     }
-    .onDisappear(perform: keepValidChanges)
-    .confirmationDialog("Delete \(draft.original.name)?", isPresented: $confirmsDelete) {
-      Button("Delete routine", role: .destructive) {
-        controller.deleteRoutine(id: draft.original.id)
-        onDelete()
-      }
-    } message: {
-      Text("Its history stays. This cannot be undone.")
+    .onChange(of: draft.routine) { _, routine in controller.updateRoutine(routine) }
+    .confirmsDeletion(of: $routinePendingDeletion) { routine in
+      controller.deleteRoutine(id: routine.id)
+      onDelete()
     }
   }
 
   private var header: some View {
     VStack(alignment: .leading, spacing: 4) {
-      TextField("Routine name", text: $draft.routine.name)
+      TextField("Routine name", text: Binding(get: { draft.name }, set: { draft.setName($0) }))
         .textFieldStyle(.plain)
         .font(.system(size: 24, weight: .semibold))
+      if let problem = draft.nameProblem {
+        FieldProblemText(Self.message(for: problem, in: "The routine"))
+      }
       Text(draft.lengthSummary)
         .font(.system(size: 13))
         .foregroundStyle(.secondary)
@@ -280,14 +295,12 @@ private struct RoutineEditor: View {
 
   private var blockList: some View {
     VStack(spacing: 0) {
-      ForEach($draft.routine.blocks) { $block in
+      ForEach(draft.routine.blocks) { block in
         BlockRow(
-          block: $block,
+          block: block,
+          draft: $draft,
           isFirst: draft.routine.blocks.first?.id == block.id,
-          isLast: draft.routine.blocks.last?.id == block.id,
-          setDuration: { draft.setDuration($0, forBlock: block.id) },
-          move: { draft.moveBlock(id: block.id, by: $0) },
-          remove: { draft.removeBlock(id: block.id) })
+          isLast: draft.routine.blocks.last?.id == block.id)
         Divider()
       }
       if draft.routine.blocks.isEmpty {
@@ -305,14 +318,17 @@ private struct RoutineEditor: View {
       HStack(spacing: 10) {
         Text("Repeat")
           .frame(width: 84, alignment: .leading)
-        RepetitionPicker(repetition: $draft.routine.repetition)
+        RepetitionPicker(repetition: Binding(get: { draft.routine.repetition }, set: { draft.setRepetition($0) }))
       }
       HStack(alignment: .firstTextBaseline, spacing: 10) {
         Text("Next block")
           .frame(width: 84, alignment: .leading)
         VStack(alignment: .leading, spacing: 3) {
-          Toggle("Start the next block on its own", isOn: $draft.routine.autoAdvance)
-            .toggleStyle(.checkbox)
+          Toggle(
+            "Start the next block on its own",
+            isOn: Binding(get: { draft.routine.autoAdvance }, set: { draft.setAutoAdvance($0) })
+          )
+          .toggleStyle(.checkbox)
           Text(
             draft.routine.autoAdvance
               ? "Stint moves on as soon as a block ends."
@@ -328,85 +344,105 @@ private struct RoutineEditor: View {
 
   private var footer: some View {
     HStack(spacing: 8) {
-      Button("Delete routine…") { confirmsDelete = true }
+      Button("Delete routine…") { routinePendingDeletion = draft.routine }
         .buttonStyle(.plain)
         .foregroundStyle(.secondary)
-      if let problem = draft.problem {
-        Text(Self.message(for: problem))
-          .foregroundStyle(.orange)
-          .padding(.leading, 8)
-      }
       Spacer()
-      Button("Start now") {
-        save()
-        controller.startRoutine(draft.saved)
-      }
-      .disabled(!draft.canSave)
-      Button("Revert") { draft.revert() }
-        .disabled(!draft.hasChanges)
-      Button("Save", action: save)
-        .keyboardShortcut("s")
-        .buttonStyle(.borderedProminent)
-        .disabled(!draft.hasChanges || !draft.canSave)
+      Text("Changes save as you make them")
+        .foregroundStyle(.tertiary)
+      Button("Start now") { controller.startRoutine(draft.routine) }
+        .disabled(!draft.routine.isRunnable)
     }
     .font(.system(size: 12))
     .padding(.horizontal, 20)
     .padding(.vertical, 12)
   }
 
-  private func save() {
-    guard draft.canSave, draft.hasChanges else { return }
-    let saved = draft.saved
-    controller.updateRoutine(saved)
-    draft = RoutineDraft(saved)
-  }
-
-  private func keepValidChanges() {
-    guard draft.hasChanges, draft.canSave else { return }
-    controller.updateRoutine(draft.saved)
-  }
-
-  private static func message(for problem: RoutineDraft.Problem) -> String {
+  static func message(for problem: RoutineDraft.FieldProblem, in subject: String) -> String {
     switch problem {
-    case .unnamed: "Give the routine a name to save it."
-    case .noBlocks: "Add a block to save it."
+    case .empty: "\(subject) needs a name. Until it has one, the last name is kept."
+    case .tooLong: "Names can be up to \(Routine.maximumNameLength) characters."
+    case .unreadableDuration: "Type a length like 25m, 1h30m, or 1:30:00."
     }
   }
 }
 
-private struct BlockRow: View {
-  @Binding var block: Block
-  let isFirst: Bool
-  let isLast: Bool
-  let setDuration: (String) -> Bool
-  let move: (Int) -> Void
-  let remove: () -> Void
+private struct FieldProblemText: View {
+  let message: String
+
+  init(_ message: String) { self.message = message }
 
   var body: some View {
-    HStack(spacing: 10) {
-      KindBar(kind: block.kind)
-      Picker("Kind", selection: $block.kind) {
-        Text("Focus").tag(BlockKind.focus)
-        Text("Rest").tag(BlockKind.rest)
-      }
-      .pickerStyle(.segmented)
-      .labelsHidden()
-      .controlSize(.small)
-      .frame(width: 104)
-      TextField("Block name", text: $block.name)
+    Label(message, systemImage: "exclamationmark.circle")
+      .font(.system(size: 11))
+      .foregroundStyle(.orange)
+  }
+}
+
+private struct BlockRow: View {
+  let block: Block
+  @Binding var draft: RoutineDraft
+  let isFirst: Bool
+  let isLast: Bool
+  @FocusState private var durationHasFocus: Bool
+
+  private var problem: RoutineDraft.FieldProblem? {
+    draft.blockNameProblem(block.id) ?? draft.durationProblem(block.id)
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      HStack(spacing: 10) {
+        KindBar(kind: block.kind)
+        Picker("Kind", selection: Binding(get: { block.kind }, set: { draft.setKind($0, forBlock: block.id) })) {
+          Text("Focus").tag(BlockKind.focus)
+          Text("Rest").tag(BlockKind.rest)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.small)
+        .frame(width: 104)
+        TextField(
+          RoutineDraft.defaultName(for: block.kind),
+          text: Binding(get: { draft.blockName(block.id) }, set: { draft.setBlockName($0, forBlock: block.id) })
+        )
         .textFieldStyle(.plain)
         .font(.system(size: 13, weight: .medium))
-      DurationField(duration: block.duration, commit: setDuration)
-        .frame(width: 76)
-      HStack(spacing: 0) {
-        rowButton("Move up", systemImage: "chevron.up") { move(-1) }
-          .disabled(isFirst)
-        rowButton("Move down", systemImage: "chevron.down") { move(1) }
-          .disabled(isLast)
-        rowButton("Remove block", systemImage: "xmark") { remove() }
+        durationField
+          .frame(width: 76)
+        HStack(spacing: 0) {
+          rowButton("Move up", systemImage: "chevron.up") { draft.moveBlock(id: block.id, by: -1) }
+            .disabled(isFirst)
+          rowButton("Move down", systemImage: "chevron.down") { draft.moveBlock(id: block.id, by: 1) }
+            .disabled(isLast)
+          rowButton("Remove block", systemImage: "xmark") { draft.removeBlock(id: block.id) }
+            .disabled(!draft.canRemoveBlocks)
+        }
+      }
+      if let problem {
+        FieldProblemText(RoutineEditor.message(for: problem, in: "The block"))
+          .padding(.leading, 129)
       }
     }
     .padding(.vertical, 7)
+  }
+
+  private var durationField: some View {
+    TextField("25m", text: Binding(get: { draft.duration(block.id) }, set: { draft.setDuration($0, forBlock: block.id) }))
+      .textFieldStyle(.plain)
+      .multilineTextAlignment(.trailing)
+      .font(.system(size: 13).monospacedDigit())
+      .padding(.horizontal, 8)
+      .frame(height: 24)
+      .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+      .overlay {
+        RoundedRectangle(cornerRadius: 6)
+          .strokeBorder(draft.durationProblem(block.id) == nil ? Color.clear : .orange, lineWidth: 1)
+      }
+      .focused($durationHasFocus)
+      .onSubmit { draft.tidyDuration(forBlock: block.id) }
+      .onChange(of: durationHasFocus) { _, focused in if !focused { draft.tidyDuration(forBlock: block.id) } }
+      .help("Type a length like 25m, 1h30m, 1.5h, 90s, or 1:30:00")
   }
 
   private func rowButton(_ label: String, systemImage: String, action: @escaping () -> Void) -> some View {

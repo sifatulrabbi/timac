@@ -6,43 +6,135 @@ import StintCore
 struct RoutineDraftTests {
   let deepWork = Routine.deepWorkDay()
 
-  @Test func freshDraftHasNoChangesAndCanBeSavedAsIs() {
+  @Test func freshDraftShowsTheRoutineWithNoProblems() {
     let draft = RoutineDraft(deepWork)
+    let first = deepWork.blocks[0]
 
-    #expect(!draft.hasChanges)
-    #expect(draft.problem == nil)
-    #expect(draft.saved == deepWork)
+    #expect(draft.routine == deepWork)
+    #expect(draft.name == deepWork.name)
+    #expect(draft.blockName(first.id) == first.name)
+    #expect(draft.duration(first.id) == DurationFormat.compact(first.duration))
+    #expect(draft.nameProblem == nil)
+    #expect(draft.durationProblem(first.id) == nil)
+  }
+
+  @Test func aValidNameAppliesAtOnceTrimmedWhileTheFieldKeepsWhatWasTyped() {
+    var draft = RoutineDraft(deepWork)
+
+    draft.setName("  Morning ")
+
+    #expect(draft.routine.name == "Morning")
+    #expect(draft.name == "  Morning ")
+  }
+
+  @Test func anEmptyNameKeepsTheLastValidOneAndSaysWhy() {
+    var draft = RoutineDraft(deepWork)
+    draft.setName("Morning")
+
+    draft.setName("   ")
+
+    #expect(draft.routine.name == "Morning")
+    #expect(draft.nameProblem == .empty)
+  }
+
+  @Test func aNameOverTheCapIsRefusedRatherThanCut() {
+    var draft = RoutineDraft(deepWork)
+    let longest = String(repeating: "a", count: Routine.maximumNameLength)
+
+    draft.setName(longest + "b")
+    #expect(draft.routine.name == deepWork.name)
+    #expect(draft.nameProblem == .tooLong)
+
+    draft.setName(longest)
+    #expect(draft.routine.name == longest)
+    #expect(draft.nameProblem == nil)
+  }
+
+  @Test func anEmptyBlockNameIsStoredAsItsKindAndALongOneIsRefused() {
+    var draft = RoutineDraft(deepWork)
+    let id = deepWork.blocks[1].id
+
+    draft.setBlockName("", forBlock: id)
+    #expect(draft.routine.blocks[1].name == "Break")
+    #expect(draft.blockName(id) == "")
+    #expect(draft.blockNameProblem(id) == nil)
+
+    draft.setBlockName(String(repeating: "x", count: Routine.maximumNameLength + 1), forBlock: id)
+    #expect(draft.routine.blocks[1].name == "Break")
+    #expect(draft.blockNameProblem(id) == .tooLong)
+  }
+
+  @Test func changingTheKindOfAnUnnamedBlockNamesItAfterTheNewKind() {
+    var draft = RoutineDraft(deepWork)
+    let id = deepWork.blocks[1].id
+    draft.setBlockName("", forBlock: id)
+
+    draft.setKind(.focus, forBlock: id)
+
+    #expect(draft.routine.blocks[1].kind == .focus)
+    #expect(draft.routine.blocks[1].name == "Focus")
+  }
+
+  @Test func durationTextAppliesWhenItParsesAndOtherwiseKeepsTheLastValidDuration() {
+    var draft = RoutineDraft(deepWork)
+    let id = deepWork.blocks[0].id
+
+    draft.setDuration("1h30m", forBlock: id)
+    #expect(draft.routine.blocks[0].duration == 5_400)
+    #expect(draft.durationProblem(id) == nil)
+
+    draft.setDuration("soon", forBlock: id)
+    #expect(draft.routine.blocks[0].duration == 5_400)
+    #expect(draft.duration(id) == "soon")
+    #expect(draft.durationProblem(id) == .unreadableDuration)
+  }
+
+  @Test func tidyingRewritesAValidDurationAndLeavesAnInvalidOneForTheUserToFix() {
+    var draft = RoutineDraft(deepWork)
+    let id = deepWork.blocks[0].id
+
+    draft.setDuration("90m", forBlock: id)
+    draft.tidyDuration(forBlock: id)
+    #expect(draft.duration(id) == "1h 30m")
+
+    draft.setDuration("", forBlock: id)
+    draft.tidyDuration(forBlock: id)
+    #expect(draft.duration(id) == "")
+    #expect(draft.durationProblem(id) == .unreadableDuration)
+  }
+
+  @Test func repetitionAndAutoAdvanceApplyAtOnce() {
+    var draft = RoutineDraft(deepWork)
+
+    draft.setRepetition(.times(3))
+    draft.setAutoAdvance(false)
+
+    #expect(draft.routine.repetition == .times(3))
+    #expect(!draft.routine.autoAdvance)
   }
 
   @Test func addingAfterFocusOffersABreakAndAfterABreakOffersFocus() {
     var draft = RoutineDraft(Routine(name: "R", blocks: [block("Work", 1_500)]))
 
-    draft.addBlock()
+    let breakID = draft.addBlock()
     draft.addBlock()
 
     #expect(draft.routine.blocks.map(\.kind) == [.focus, .rest, .focus])
     #expect(draft.routine.blocks[1].name == "Break")
-    #expect(draft.routine.blocks[1].duration == 300)
+    #expect(draft.blockName(breakID) == "Break")
+    #expect(draft.duration(breakID) == "5m")
     #expect(draft.routine.blocks[2].duration == 1_500)
-    #expect(draft.hasChanges)
   }
 
-  @Test func removingTheLastBlockIsAProblemThatBlocksSaving() {
-    var draft = RoutineDraft(Routine(name: "R", blocks: [block("Work", 1_500)]))
+  @Test func theLastBlockCannotBeRemoved() {
+    var draft = RoutineDraft(Routine(name: "R", blocks: [block("Work", 1_500), block("Rest", .rest, 300)]))
+    #expect(draft.canRemoveBlocks)
+
+    draft.removeBlock(id: draft.routine.blocks[1].id)
+    #expect(!draft.canRemoveBlocks)
 
     draft.removeBlock(id: draft.routine.blocks[0].id)
-
-    #expect(draft.problem == .noBlocks)
-    #expect(!draft.canSave)
-  }
-
-  @Test func blankNameIsAProblem() {
-    var draft = RoutineDraft(deepWork)
-
-    draft.routine.name = "   "
-
-    #expect(draft.problem == .unnamed)
-    #expect(!draft.canSave)
+    #expect(draft.routine.blocks.count == 1)
   }
 
   @Test func movingABlockUpAndDownStaysInBounds() {
@@ -68,38 +160,6 @@ struct RoutineDraftTests {
     #expect(draft.routine.blocks.firstIndex { $0.id == first } == 2)
   }
 
-  @Test func durationTextIsParsedAndBadTextLeavesTheDurationAlone() {
-    var draft = RoutineDraft(deepWork)
-    let id = draft.routine.blocks[0].id
-
-    let accepted = draft.setDuration("1h30m", forBlock: id)
-    #expect(accepted)
-    #expect(draft.routine.blocks[0].duration == 5_400)
-
-    let rejected = !draft.setDuration("soon", forBlock: id)
-    #expect(rejected)
-    #expect(draft.routine.blocks[0].duration == 5_400)
-  }
-
-  @Test func savingTrimsNamesAndNamesUnnamedBlocksByKind() {
-    var draft = RoutineDraft(Routine(name: "R", blocks: [block("", 600), block(" ", .rest, 60)]))
-    draft.routine.name = "  Morning  "
-
-    #expect(draft.saved.name == "Morning")
-    #expect(draft.saved.blocks.map(\.name) == ["Focus", "Break"])
-    #expect(draft.saved.id == draft.original.id)
-  }
-
-  @Test func revertRestoresTheOriginal() {
-    var draft = RoutineDraft(deepWork)
-    draft.addBlock()
-    draft.routine.autoAdvance = false
-
-    draft.revert()
-
-    #expect(!draft.hasChanges)
-  }
-
   @Test(arguments: [
     (Routine.Repetition.once, "7h 20m"),
     (.times(3), "3 rounds of 7h 20m, 22h in all"),
@@ -107,7 +167,7 @@ struct RoutineDraftTests {
   ])
   func lengthSummaryReadsPlainly(repetition: Routine.Repetition, expected: String) {
     var draft = RoutineDraft(deepWork)
-    draft.routine.repetition = repetition
+    draft.setRepetition(repetition)
 
     #expect(draft.lengthSummary == expected)
   }
