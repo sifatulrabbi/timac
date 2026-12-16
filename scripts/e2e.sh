@@ -135,6 +135,16 @@ idle_shows_no_time() {
   no_session_saved && pass "idle has no saved session" || fail "idle has no saved session"
 }
 
+only_the_first_instance_runs() { [ "$(pgrep -x Stint | tr '\n' ' ')" = "$PID " ]; }
+
+second_copy_hands_off_and_quits() {
+  open -n -g -a "$APP" "stint://timer?duration=30s&name=Handoff"
+  wait_until 5 "a second copy hands its URL to the running one" title_matches '^ Handoff 00:'
+  wait_until 5 "the second copy quits, leaving the first running" only_the_first_instance_runs
+  send "stop"
+  wait_until 3 "stopping the handed-off timer returns the menu bar to idle" title_is_idle
+}
+
 timer_counts_down_pauses_resumes_and_completes() {
   send "timer?duration=12s&name=Tea"
   wait_until 3 "timer shows its name and remaining time" title_matches '^ Tea 00:1[12]$'
@@ -213,6 +223,7 @@ relaunch_restores_remaining_time_on_wall_clock() {
 seed_data
 launch
 idle_shows_no_time
+second_copy_hands_off_and_quits
 timer_counts_down_pauses_resumes_and_completes
 routine_crosses_a_boundary_on_its_own
 relaunch_restores_remaining_time_on_wall_clock

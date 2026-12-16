@@ -13,8 +13,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var ticker: Ticker?
   private var menuBarLoop: MenuBarLoop?
   private var pendingURLs: [URL] = []
+  private var instanceToYieldTo: AppInstance?
+  private var handedOffURLs = false
+  private var handoffObserver: (any NSObjectProtocol)?
+
+  func applicationWillFinishLaunching(_ notification: Notification) {
+    instanceToYieldTo = SingleInstance.runningInstanceToYieldTo(bundleIdentifier: Bundle.main.bundleIdentifier)
+  }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
+    if let running = instanceToYieldTo {
+      Self.log.notice("Stint is already running as process \(running.pid); handing off and quitting")
+      if !handedOffURLs { Handoff.send([]) }
+      NSApp.terminate(nil)
+      return
+    }
     let controller = AppComposition.makeController()
     let actions = makeActions()
     self.controller = controller
@@ -33,11 +46,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     observeSystemClockEvents()
     menuBarLoop?.start()
     requestNotificationPermissionIfUndetermined(controller)
+    handoffObserver = Handoff.receive { [weak self] urls in
+      urls.isEmpty ? self?.openMainWindow() : self?.handle(urls)
+    }
     handle(pendingURLs)
     pendingURLs = []
   }
 
   func application(_ application: NSApplication, open urls: [URL]) {
+    if instanceToYieldTo != nil {
+      Handoff.send(urls)
+      handedOffURLs = true
+      return
+    }
     guard controller != nil else {
       pendingURLs += urls
       return
