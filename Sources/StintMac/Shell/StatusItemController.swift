@@ -52,9 +52,11 @@ final class StatusItemController: NSObject {
   private func configureContextMenu() {
     let open = NSMenuItem(title: "Open Stint", action: #selector(openMainWindow), keyEquivalent: "")
     open.target = self
+    let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
+    settings.target = self
     let quit = NSMenuItem(title: "Quit Stint", action: #selector(quit), keyEquivalent: "q")
     quit.target = self
-    contextMenu.items = [open, .separator(), quit]
+    contextMenu.items = [open, settings, .separator(), quit]
   }
 
   @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
@@ -84,6 +86,7 @@ final class StatusItemController: NSObject {
   }
 
   @objc private func openMainWindow() { actions.openMainWindow() }
+  @objc private func openSettings() { actions.openSettings() }
   @objc private func quit() { actions.quit() }
 }
 

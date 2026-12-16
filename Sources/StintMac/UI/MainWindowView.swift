@@ -7,21 +7,35 @@ package enum MainSection: Hashable {
   case general
 }
 
+@MainActor
+@Observable
+package final class MainWindowNavigation {
+  package var selection: MainSection?
+
+  package init(selection: MainSection?) {
+    self.selection = selection
+  }
+
+  package static func opening(_ controller: TimerController) -> MainWindowNavigation {
+    MainWindowNavigation(selection: controller.routines.first.map { .routine($0.id) } ?? .general)
+  }
+}
+
 package struct MainWindowView: View {
   let controller: TimerController
   let actions: ShellActions
-  @ViewState private var selection: MainSection?
+  @Bindable var navigation: MainWindowNavigation
   @FocusState private var sidebarHasFocus: Bool
 
-  package init(controller: TimerController, actions: ShellActions, initialSection: MainSection? = nil) {
+  package init(controller: TimerController, actions: ShellActions, navigation: MainWindowNavigation) {
     self.controller = controller
     self.actions = actions
-    _selection = ViewState(initialValue: initialSection ?? controller.routines.first.map { .routine($0.id) } ?? .general)
+    self.navigation = navigation
   }
 
   package var body: some View {
     HStack(spacing: 0) {
-      Sidebar(controller: controller, selection: $selection)
+      Sidebar(controller: controller, selection: $navigation.selection)
         .focused($sidebarHasFocus)
         .frame(width: 224)
         .background(Color.primary.opacity(0.045).ignoresSafeArea())
@@ -35,10 +49,10 @@ package struct MainWindowView: View {
   }
 
   @ViewBuilder private var detail: some View {
-    switch selection {
+    switch navigation.selection {
     case .routine(let id):
       if let routine = controller.routines.first(where: { $0.id == id }) {
-        RoutineEditor(routine: routine, controller: controller) { selection = nil }
+        RoutineEditor(routine: routine, controller: controller) { navigation.selection = nil }
           .id(routine.id)
       } else {
         EmptyDetail()

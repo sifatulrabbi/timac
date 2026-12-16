@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var controller: TimerController?
   private var statusItem: StatusItemController?
   private var mainWindow: MainWindowController?
+  private var navigation: MainWindowNavigation?
   private var ticker: Ticker?
   private var menuBarLoop: MenuBarLoop?
   private var pendingURLs: [URL] = []
@@ -17,15 +18,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let controller = AppComposition.makeController()
     let actions = makeActions()
     self.controller = controller
+    let navigation = MainWindowNavigation.opening(controller)
+    self.navigation = navigation
     mainWindow = MainWindowController { [controller] in
-      NSHostingController(rootView: MainWindowView(controller: controller, actions: actions))
+      NSHostingController(rootView: MainWindowView(controller: controller, actions: actions, navigation: navigation))
     }
     let statusItem = StatusItemController(controller: controller, actions: actions)
     let ticker = Ticker { [weak self] in self?.tick() }
     self.statusItem = statusItem
     self.ticker = ticker
     menuBarLoop = MenuBarLoop(controller: controller, render: statusItem.render, schedule: ticker.schedule)
-    NSApp.mainMenu = MainMenu.make(openMainWindow: #selector(openMainWindow), target: self)
+    NSApp.mainMenu = MainMenu.make(openSettings: #selector(openSettings), target: self)
 
     observeSystemClockEvents()
     menuBarLoop?.start()
@@ -54,9 +57,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     mainWindow?.show()
   }
 
+  @objc private func openSettings() {
+    navigation?.selection = .general
+    openMainWindow()
+  }
+
   private func makeActions() -> ShellActions {
     ShellActions(
       openMainWindow: { [weak self] in self?.openMainWindow() },
+      openSettings: { [weak self] in self?.openSettings() },
       quit: { NSApp.terminate(nil) },
       openNotificationSettings: {
         let bundleID = Bundle.main.bundleIdentifier ?? ""

@@ -58,13 +58,13 @@ package final class MainWindowController: NSObject, NSWindowDelegate {
 
 @MainActor
 enum MainMenu {
-  static func make(openMainWindow: Selector, target: AnyObject) -> NSMenu {
+  static func make(openSettings: Selector, target: AnyObject) -> NSMenu {
     let main = NSMenu()
 
     let appMenu = NSMenu(title: "Stint")
     appMenu.addItem(withTitle: "About Stint", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
     appMenu.addItem(.separator())
-    let settings = appMenu.addItem(withTitle: "Settings…", action: openMainWindow, keyEquivalent: ",")
+    let settings = appMenu.addItem(withTitle: "Settings…", action: openSettings, keyEquivalent: ",")
     settings.target = target
     appMenu.addItem(.separator())
     appMenu.addItem(withTitle: "Hide Stint", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")

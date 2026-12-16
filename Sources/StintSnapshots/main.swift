@@ -114,7 +114,8 @@ enum Scenarios {
       let fixture = Fixture(authorization: authorization)
       let section = select(fixture)
       await fixture.settle()
-      return AnyView(MainWindowView(controller: fixture.controller, actions: .inert, initialSection: section))
+      return AnyView(MainWindowView(
+        controller: fixture.controller, actions: .inert, navigation: MainWindowNavigation(selection: section)))
     }
   }
 }
