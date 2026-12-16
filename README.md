@@ -20,14 +20,14 @@ make run       # builds, then opens it
 make install   # builds, then copies it to /Applications
 ```
 
-The first launch asks for permission to send notifications.
+The first launch asks for permission to send notifications. Only one Stint runs at a time: opening it again, from another location or with a `stint://` URL, goes to the copy that is already running.
 
 ## Develop
 
 ```sh
 make test        # unit tests (use this, not bare `swift test`)
 make e2e         # launches the built app and checks what the menu bar shows
-make snapshots   # renders every screen to PNGs in build/snapshots, off-screen
+make snapshots   # renders every screen to PNGs in build/snapshots, off-screen, dark and light
 make icon        # redraws Support/Resources/AppIcon.icns
 ```
 
@@ -48,4 +48,4 @@ open "stint://pause"    # also: resume, toggle, skip, stop, lap
 
 ## Data
 
-Routines, settings, the running session, and the history log are JSON files in `~/Library/Application Support/Stint`. Set `STINT_HOME` to use a different directory.
+Routines, settings, the running session, and the history log are JSON files in `~/Library/Application Support/Stint`. Set `STINT_HOME` to use a different directory. If a file cannot be read, Stint keeps it under a timestamped name next to the original, carries on without it, and says so in the popover.
