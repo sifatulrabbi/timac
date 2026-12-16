@@ -24,7 +24,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_ notification: Notification) {
     if let running = instanceToYieldTo {
       Self.log.notice("Stint is already running as process \(running.pid); handing off and quitting")
-      if !handedOffURLs { Handoff.send([]) }
+      if !handedOffURLs {
+        Handoff.send([])
+        NSRunningApplication(processIdentifier: running.pid)?.activate(from: .current, options: [])
+      }
       NSApp.terminate(nil)
       return
     }
