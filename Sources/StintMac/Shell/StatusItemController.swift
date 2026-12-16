@@ -25,11 +25,7 @@ final class StatusItemController: NSObject {
   func render(_ content: MenuBarContent) {
     guard content != renderedContent, let button = statusItem.button else { return }
     renderedContent = content
-    button.image = MenuBarGlyph.image(for: content)
-    button.title = content.text.map { " \($0)" } ?? ""
-    button.imagePosition = content.text == nil ? .imageOnly : .imageLeading
-    button.appearsDisabled = content.isDimmed
-    button.setAccessibilityTitle(content.text ?? "")
+    StatusItemLook(content).apply(to: button)
   }
 
   func closePopover() {
@@ -89,6 +85,36 @@ final class StatusItemController: NSObject {
 
   @objc private func openMainWindow() { actions.openMainWindow() }
   @objc private func quit() { actions.quit() }
+}
+
+struct StatusItemLook: Equatable {
+  let content: MenuBarContent
+  let title: String
+  let imagePosition: NSControl.ImagePosition
+  let appearsDisabled: Bool
+  let accessibilityValue: String?
+
+  init(_ content: MenuBarContent) {
+    self.content = content
+    title = content.text.map { " \($0)" } ?? ""
+    imagePosition = content.text == nil ? .imageOnly : .imageLeading
+    appearsDisabled = content.isDimmed
+    accessibilityValue =
+      switch content.activity {
+      case .paused: "Paused"
+      case .awaitingUser: "Waiting for you"
+      case .idle, .running: nil
+      }
+  }
+
+  @MainActor
+  func apply(to button: NSStatusBarButton) {
+    button.image = MenuBarGlyph.image(for: content)
+    button.title = title
+    button.imagePosition = imagePosition
+    button.appearsDisabled = appearsDisabled
+    button.setAccessibilityValue(accessibilityValue)
+  }
 }
 
 @MainActor

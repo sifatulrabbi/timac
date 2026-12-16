@@ -52,6 +52,14 @@ menu_bar_title() {
   osascript -e "tell application \"System Events\" to tell (first process whose unix id is $PID) to get title of menu bar item 1 of last menu bar" 2>/dev/null
 }
 
+menu_bar_state() {
+  osascript -e "tell application \"System Events\" to tell (first process whose unix id is $PID) to tell menu bar item 1 of last menu bar
+    set state to value of attribute \"AXValue\"
+    if state is missing value then return \"\"
+    return state
+  end tell" 2>/dev/null
+}
+
 remaining_seconds() {
   local clock="${1##* }"
   local IFS=:
@@ -72,7 +80,8 @@ wait_until() {
 }
 
 title_matches() { [[ "$(menu_bar_title)" =~ $1 ]]; }
-title_is_idle() { local title; title="$(menu_bar_title)" && [[ ! "$title" =~ [0-9] ]]; }
+title_is_idle() { local title; title="$(menu_bar_title)" && [ -z "$title" ]; }
+state_is() { local state; state="$(menu_bar_state)" && [ "$state" = "$1" ]; }
 status_item_exists() { menu_bar_title >/dev/null; }
 session_saved() { [ -f "$STINT_HOME/session.json" ]; }
 no_session_saved() { [ ! -f "$STINT_HOME/session.json" ]; }
@@ -127,8 +136,8 @@ idle_shows_no_time() {
 }
 
 timer_counts_down_pauses_resumes_and_completes() {
-  send "timer?duration=8s&name=Tea"
-  wait_until 3 "timer shows its name and remaining time" title_matches '^Tea 00:0[78]$'
+  send "timer?duration=12s&name=Tea"
+  wait_until 3 "timer shows its name and remaining time" title_matches '^ Tea 00:1[12]$'
   session_saved && saved_session_is_running && pass "running timer is saved" || fail "running timer is saved"
 
   local before after
@@ -136,9 +145,21 @@ timer_counts_down_pauses_resumes_and_completes() {
   sleep 2
   after="$(remaining_seconds "$(menu_bar_title)")"
   [ "$after" -lt "$before" ] && pass "countdown advances ($before -> $after)" || fail "countdown advances ($before -> $after)"
+  state_is "" && pass "running tells VoiceOver nothing beyond the time" || fail "running state is '$(menu_bar_state)'"
+
+  local first second third
+  first="$(remaining_seconds "$(menu_bar_title)")"
+  sleep 1.05
+  second="$(remaining_seconds "$(menu_bar_title)")"
+  sleep 1.05
+  third="$(remaining_seconds "$(menu_bar_title)")"
+  [ "$first" -gt "$second" ] && [ "$second" -gt "$third" ] \
+    && pass "the visible time changes every second ($first -> $second -> $third)" \
+    || fail "the visible time changes every second ($first -> $second -> $third)"
 
   send "pause"
   wait_until 3 "pause is saved" saved_session_is_paused
+  wait_until 2 "paused tells VoiceOver it is paused" state_is "Paused"
   before="$(menu_bar_title)"
   sleep 2.5
   after="$(menu_bar_title)"
@@ -158,8 +179,8 @@ timer_counts_down_pauses_resumes_and_completes() {
 
 routine_crosses_a_boundary_on_its_own() {
   send "routine?name=E2E%20Relay"
-  wait_until 3 "routine starts on its first block" title_matches '^Alpha 00:0[1-3]$'
-  wait_until 6 "routine advances to its second block without input" title_matches '^Beta 00:0[1-3]$'
+  wait_until 3 "routine starts on its first block" title_matches '^ Alpha 00:0[1-3]$'
+  wait_until 6 "routine advances to its second block without input" title_matches '^ Beta 00:0[1-3]$'
   history_has Alpha completed && pass "first block is in history" || fail "first block is in history"
   wait_until 6 "finished routine returns the menu bar to idle" title_is_idle
   history_has Beta completed && pass "second block is in history" || fail "second block is in history"
@@ -167,7 +188,7 @@ routine_crosses_a_boundary_on_its_own() {
 
 relaunch_restores_remaining_time_on_wall_clock() {
   send "timer?duration=1m&name=Relaunch"
-  wait_until 3 "relaunch timer is running" title_matches '^Relaunch (01:00|00:5[89])$'
+  wait_until 3 "relaunch timer is running" title_matches '^ Relaunch (01:00|00:5[89])$'
   local before after quit_at gap
   before="$(remaining_seconds "$(menu_bar_title)")"
   quit_at=$SECONDS
@@ -176,7 +197,7 @@ relaunch_restores_remaining_time_on_wall_clock() {
   session_saved && pass "session survives quitting" || fail "session survives quitting"
   sleep 4
   launch
-  wait_until 3 "relaunched app restores the timer" title_matches '^Relaunch '
+  wait_until 3 "relaunched app restores the timer" title_matches '^ Relaunch '
   after="$(remaining_seconds "$(menu_bar_title)")"
   gap=$((before - after))
   if [ "$gap" -ge 4 ] && [ "$gap" -le $((SECONDS - quit_at + 2)) ]; then
