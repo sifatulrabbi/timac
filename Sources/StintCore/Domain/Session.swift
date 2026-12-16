@@ -139,7 +139,9 @@ public struct Session: Codable, Sendable, Hashable, Identifiable {
     perform(at: instant) { session in
       guard case .sequence(var progress) = session.mode, let run = progress.run else { return [] }
       let floorKeepingRemainingAtZero = run.active(at: instant) - progress.block.duration
-      progress.addedTime = max(progress.addedTime + delta, floorKeepingRemainingAtZero)
+      let ceilingKeepingTheBlockWithinTheMaximum = Block.maximumDuration - progress.block.duration
+      progress.addedTime = min(
+        max(progress.addedTime + delta, floorKeepingRemainingAtZero), ceilingKeepingTheBlockWithinTheMaximum)
       session.mode = .sequence(progress)
       return []
     }

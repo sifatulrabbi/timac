@@ -351,7 +351,7 @@ private struct LapList: View {
   }
 
   private static func clock(_ duration: TimeInterval) -> String {
-    DurationFormat.clock(ClockReading(seconds: Int(duration), direction: .up))
+    DurationFormat.clock(ClockReading(duration, direction: .up))
   }
 }
 

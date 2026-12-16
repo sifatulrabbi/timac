@@ -24,7 +24,7 @@ public enum DurationFormat {
   }
 
   public static func compact(_ duration: TimeInterval) -> String {
-    let seconds = max(0, Int(duration.rounded()))
+    let seconds = Int(saturating: duration.rounded())
     let parts = [
       (seconds / day, "d"),
       (seconds % day / hour, "h"),
@@ -43,7 +43,7 @@ public enum DurationFormat {
       else { parseUnits(input) }
     guard let total, total.isFinite else { return nil }
     let whole = total.rounded()
-    return whole > 0 ? whole : nil
+    return (1...Block.maximumDuration).contains(whole) ? whole : nil
   }
 
   private static func rounded(_ seconds: Int, toWhole unit: Int, _ direction: ClockReading.Direction) -> Int {

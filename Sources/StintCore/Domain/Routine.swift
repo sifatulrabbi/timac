@@ -45,7 +45,7 @@ public struct Routine: Codable, Sendable, Hashable, Identifiable {
 
   public var isRunnable: Bool {
     !blocks.isEmpty
-      && blocks.allSatisfy { $0.duration >= 0 }
+      && blocks.allSatisfy { (0...Block.maximumDuration).contains($0.duration) }
       && cycleDuration > 0
       && (repetition.cycleCount ?? 1) >= 1
   }
@@ -61,7 +61,7 @@ extension Routine {
   }
 
   public static func pomodoro(_ config: PomodoroConfig, name: String = "Pomodoro") -> Routine {
-    let rounds = max(1, config.roundsBeforeLongBreak)
+    let rounds = min(max(1, config.roundsBeforeLongBreak), PomodoroConfig.maximumRounds)
     let blocks = (1...rounds).flatMap { round in
       [
         Block(name: "Focus", kind: .focus, duration: config.focus),

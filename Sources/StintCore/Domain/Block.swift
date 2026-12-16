@@ -7,6 +7,8 @@ public enum BlockKind: String, Codable, Sendable, Hashable, CaseIterable {
 }
 
 public struct Block: Codable, Sendable, Hashable, Identifiable {
+  public static let maximumDuration: TimeInterval = 999 * 86_400
+
   public var id: UUID
   public var name: String
   public var kind: BlockKind

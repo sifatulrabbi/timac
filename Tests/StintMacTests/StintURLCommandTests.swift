@@ -65,4 +65,21 @@ struct StintURLCommandTests {
     #expect(parse("stint://explode") == nil)
     #expect(parse("stint://") == nil)
   }
+
+  @Test func urlRejectsADurationTooLargeToDisplay() {
+    #expect(parse("stint://timer?duration=99999999999999999999") == nil)
+    #expect(parse("stint://focus?duration=1000d") == nil)
+  }
+
+  @MainActor
+  @Test func aHugeTimerFromAURLIsRefusedAndTheMenuBarStillRenders() {
+    let directory = TemporaryDirectory()
+    let controller = AppComposition.makeController(dataDirectory: directory.url, bundleIdentifier: nil)
+
+    StintURLCommand.timer(duration: 6e21, name: nil).perform(on: controller)
+
+    #expect(controller.snapshot == nil)
+    #expect(!FileManager.default.fileExists(atPath: directory.file("session.json").path(percentEncoded: false)))
+    _ = controller.menuBar
+  }
 }

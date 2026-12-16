@@ -1,6 +1,8 @@
 import Foundation
 
 public struct PomodoroConfig: Codable, Sendable, Hashable {
+  public static let maximumRounds = 99
+
   public var focus: TimeInterval
   public var shortBreak: TimeInterval
   public var longBreak: TimeInterval

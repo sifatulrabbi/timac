@@ -21,9 +21,9 @@ public struct ClockReading: Sendable, Hashable {
     self.direction = direction
   }
 
-  init(_ duration: TimeInterval, direction: Direction) {
+  public init(_ duration: TimeInterval, direction: Direction) {
     let rounded = direction == .down ? duration.rounded(.up) : duration.rounded(.down)
-    self.init(seconds: max(0, Int(rounded)), direction: direction)
+    self.init(seconds: Int(saturating: rounded), direction: direction)
   }
 }
 
