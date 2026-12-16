@@ -27,7 +27,7 @@ final class MemoryStore<Value>: ValueStore {
 
   init(_ value: Value? = nil) { self.value = value }
 
-  func load() -> Value? { value }
+  func load() -> Stored<Value> { value.map(Stored.found) ?? .missing }
   func save(_ value: Value?) { self.value = value }
 }
 

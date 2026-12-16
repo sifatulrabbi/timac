@@ -242,6 +242,23 @@ struct TimerControllerLaunchTests {
     #expect(harness.routineStore.value == controller.routines)
   }
 
+  @Test func anUnreadableRoutinesFileIsNeverOverwrittenBySeeds() async {
+    let harness = Harness(routines: nil, routinesAreUnreadable: true)
+    let controller = await harness.launch()
+
+    #expect(harness.routineStore.saveCount == 0)
+    #expect(controller.routines.map(\.name) == ["Pomodoro", "Deep Work Day"])
+  }
+
+  @Test func anUnreadableSettingsFileFallsBackToDefaultsWithoutSaving() async {
+    let harness = Harness()
+    harness.settingsStore.isUnreadable = true
+    let controller = await harness.launch()
+
+    #expect(controller.settings == Settings())
+    #expect(harness.settingsStore.saveCount == 0)
+  }
+
   @Test func laterRunsDoNotReseed() async {
     let controller = await Harness(routines: []).launch()
 
@@ -391,6 +408,14 @@ struct RoutineAndSettingsTests {
 
     #expect(harness.settingsStore.value?.menuBar.showsSeconds == false)
     #expect(controller.menuBar.text == "25m")
+  }
+
+  @Test func settingsWithAPomodoroMissingAFieldKeepTheMenuBarSettings() throws {
+    let json = #"{"menuBar":{"showsSeconds":false},"pomodoro":{"focus":3000,"shortBreak":300,"longBreak":900}}"#
+    let settings = try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
+
+    #expect(settings.menuBar.showsSeconds == false)
+    #expect(settings.pomodoro == PomodoroConfig(focus: 3_000, shortBreak: 300, longBreak: 900, roundsBeforeLongBreak: 4))
   }
 
   @Test func settingsSavedByAnOlderVersionDecodeWithDefaults() throws {

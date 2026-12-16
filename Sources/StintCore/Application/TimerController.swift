@@ -33,7 +33,7 @@ public final class TimerController {
     settingsStore: any ValueStore<Settings>,
     history: any HistoryStore,
     chime: any Chime,
-    calendar: Calendar = .current
+    calendar: Calendar = .autoupdatingCurrent
   ) {
     self.clock = clock
     self.notifications = notifications
@@ -45,15 +45,21 @@ public final class TimerController {
     self.calendar = calendar
 
     let launchedAt = clock.now()
-    let savedRoutines = routineStore.load()
     now = launchedAt
     focusDay = calendar.startOfDay(for: launchedAt)
-    settings = settingsStore.load() ?? Settings()
-    routines = savedRoutines ?? [.pomodoro(.standard), .deepWorkDay()]
-    if savedRoutines == nil { routineStore.save(routines) }
+    settings = settingsStore.load().value ?? Settings()
+    switch routineStore.load() {
+    case .found(let saved):
+      routines = saved
+    case .missing:
+      routines = Self.seedRoutines
+      routineStore.save(routines)
+    case .unreadable:
+      routines = Self.seedRoutines
+    }
     focusLoggedToday = loggedFocus(on: focusDay)
 
-    if var restored = sessionStore.load() {
+    if var restored = sessionStore.load().value {
       let eventsWhileAway = restored.advance(to: launchedAt)
       commit(restored, eventsWhileAway, chimesOnBoundary: false)
     }
@@ -244,6 +250,8 @@ public final class TimerController {
       await work(self)
     }
   }
+
+  private static let seedRoutines: [Routine] = [.pomodoro(.standard), .deepWorkDay()]
 
   private static func isCompletedBlock(_ event: SessionEvent) -> Bool {
     if case .blockEnded(let entry) = event { return entry.completed }

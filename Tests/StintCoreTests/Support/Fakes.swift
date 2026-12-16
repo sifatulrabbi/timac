@@ -40,11 +40,15 @@ final class FakeNotifications: NotificationScheduler {
 @MainActor
 final class InMemoryStore<Value>: ValueStore {
   var value: Value?
+  var isUnreadable = false
   var saveCount = 0
 
   init(_ value: Value? = nil) { self.value = value }
 
-  func load() -> Value? { value }
+  func load() -> Stored<Value> {
+    if isUnreadable { return .unreadable }
+    return value.map(Stored.found) ?? .missing
+  }
 
   func save(_ value: Value?) {
     self.value = value
@@ -93,12 +97,14 @@ struct Harness {
     authorization: NotificationAuthorization = .authorized,
     session: Session? = nil,
     routines: [Routine]? = [],
+    routinesAreUnreadable: Bool = false,
     history: [TimeEntry] = []
   ) {
     clock = FakeClock(instant)
     notifications = FakeNotifications(status: authorization)
     sessionStore = InMemoryStore(session)
     routineStore = InMemoryStore(routines)
+    routineStore.isUnreadable = routinesAreUnreadable
     settingsStore = InMemoryStore()
     self.history = InMemoryHistory(history)
   }

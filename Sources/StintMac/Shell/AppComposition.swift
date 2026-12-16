@@ -3,6 +3,8 @@ import StintCore
 
 @MainActor
 enum AppComposition {
+  static var calendar: Calendar { .autoupdatingCurrent }
+
   static func makeController(
     dataDirectory: URL = DataDirectory.resolve(),
     bundleIdentifier: String? = Bundle.main.bundleIdentifier
@@ -16,9 +18,10 @@ enum AppComposition {
       clock: SystemClock(),
       notifications: notifications,
       sessionStore: JSONFileStore<Session>(file: file("session.json")),
-      routineStore: JSONFileStore<[Routine]>(file: file("routines.json")),
+      routineStore: JSONFileStore<[Routine]>.list(file: file("routines.json")),
       settingsStore: JSONFileStore<Settings>(file: file("settings.json")),
       history: JSONLinesHistoryStore(file: file("history.jsonl")),
-      chime: SoundChime())
+      chime: SoundChime(),
+      calendar: calendar)
   }
 }

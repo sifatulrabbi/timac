@@ -6,6 +6,38 @@ public struct Routine: Codable, Sendable, Hashable, Identifiable {
     case times(Int)
     case forever
 
+    private enum CodingKeys: String, CodingKey {
+      case times
+    }
+
+    public init(from decoder: any Decoder) throws {
+      if let name = try? decoder.singleValueContainer().decode(String.self) {
+        switch name {
+        case "once": self = .once
+        case "forever": self = .forever
+        default:
+          throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Unknown repetition \(name)"))
+        }
+        return
+      }
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self = .times(try container.decode(Int.self, forKey: .times))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      switch self {
+      case .once:
+        var container = encoder.singleValueContainer()
+        try container.encode("once")
+      case .forever:
+        var container = encoder.singleValueContainer()
+        try container.encode("forever")
+      case .times(let count):
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(count, forKey: .times)
+      }
+    }
+
     public var cycleCount: Int? {
       switch self {
       case .once: 1

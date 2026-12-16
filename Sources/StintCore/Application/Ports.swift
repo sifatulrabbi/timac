@@ -18,10 +18,24 @@ public protocol NotificationScheduler {
   func requestAuthorization() async -> NotificationAuthorization
 }
 
+public enum Stored<Value> {
+  case missing
+  case found(Value)
+  case unreadable
+
+  public var value: Value? {
+    if case .found(let value) = self { return value }
+    return nil
+  }
+}
+
+extension Stored: Sendable where Value: Sendable {}
+extension Stored: Equatable where Value: Equatable {}
+
 @MainActor
 public protocol ValueStore<Value> {
   associatedtype Value
-  func load() -> Value?
+  func load() -> Stored<Value>
   func save(_ value: Value?)
 }
 
