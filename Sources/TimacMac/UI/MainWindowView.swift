@@ -691,6 +691,25 @@ private struct GeneralSettingsView: View {
         SettingRow(title: "Notifications", detail: notificationDetail) {
           notificationControl
         }
+        Divider()
+        SettingRow(title: "Focus music", detail: FocusMusicText.detail(for: controller.settings.focusMusic.track)) {
+          HStack(spacing: 6) {
+            if controller.settings.focusMusic.track != nil {
+              Button("Remove") { setTrack(nil) }
+            }
+            Button("Choose…") {
+              if let chosen = actions.chooseAudioFile() { setTrack(chosen) }
+            }
+          }
+        }
+        Divider()
+        SettingRow(
+          title: "Play during focus blocks",
+          detail: "Pauses with the timer and during breaks. Silence it for a session from the menu bar."
+        ) {
+          Toggle("Play during focus blocks", isOn: playsDuringFocus).labelsHidden().toggleStyle(.switch)
+            .disabled(controller.settings.focusMusic.track == nil)
+        }
       }
     }
     .onAppear { launchesAtLogin = actions.isLaunchAtLoginEnabled() }
@@ -717,6 +736,22 @@ private struct GeneralSettingsView: View {
     case .denied:
       Button("Open System Settings") { actions.openNotificationSettings() }
     }
+  }
+
+  private var playsDuringFocus: Binding<Bool> {
+    Binding {
+      controller.settings.focusMusic.playsDuringFocus
+    } set: { newValue in
+      var settings = controller.settings
+      settings.focusMusic.playsDuringFocus = newValue
+      controller.updateSettings(settings)
+    }
+  }
+
+  private func setTrack(_ track: URL?) {
+    var settings = controller.settings
+    settings.focusMusic.track = track
+    controller.updateSettings(settings)
   }
 
   private func menuBarBinding(_ keyPath: WritableKeyPath<MenuBarSettings, Bool>) -> Binding<Bool> {
@@ -756,5 +791,13 @@ private struct MenuBarPreview: View {
       .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
       Spacer()
     }
+  }
+}
+
+enum FocusMusicText {
+  static func detail(for track: URL?, fileExists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }) -> String {
+    guard let track else { return "Pick an audio file to play while a focus block runs." }
+    let name = track.lastPathComponent
+    return fileExists(track) ? name : "Cannot find \(name). Choose it again."
   }
 }

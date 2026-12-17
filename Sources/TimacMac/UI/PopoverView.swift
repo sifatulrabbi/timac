@@ -177,6 +177,10 @@ private struct ActiveSessionView: View {
               .font(.system(size: 12))
               .foregroundStyle(.tertiary)
           }
+          if let music = controller.focusMusic {
+            Spacer(minLength: 8)
+            FocusMusicToggle(controller: controller, music: music)
+          }
         }
       }
     } else {
@@ -219,6 +223,25 @@ private struct ActiveSessionView: View {
     case .some(let count): return "Round \(position.cycleIndex + 1) of \(count), \(block.lowercased())"
     case .none: return "Round \(position.cycleIndex + 1), \(block.lowercased())"
     }
+  }
+}
+
+private struct FocusMusicToggle: View {
+  let controller: TimerController
+  let music: FocusMusic
+
+  var body: some View {
+    let label = music.isSilenced ? "Play focus music" : "Silence focus music"
+    Button { controller.setMusicSilenced(!music.isSilenced) } label: {
+      Image(systemName: music.isSilenced ? "speaker.slash.fill" : "speaker.wave.2.fill")
+        .font(.system(size: 11))
+        .foregroundStyle(music.isSilenced ? .tertiary : .secondary)
+        .frame(width: 16, height: 16)
+    }
+    .buttonStyle(.plain)
+    .focusable(false)
+    .help(label)
+    .accessibilityLabel(label)
   }
 }
 

@@ -2,6 +2,7 @@ import AppKit
 import os
 import TimacCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -12,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var navigation: MainWindowNavigation?
   private var ticker: Ticker?
   private var menuBarLoop: MenuBarLoop?
+  private var focusMusicLoop: FocusMusicLoop?
   private var pendingURLs: [URL] = []
   private var instanceToYieldTo: AppInstance?
   private var handedOffURLs = false
@@ -45,10 +47,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     self.statusItem = statusItem
     self.ticker = ticker
     menuBarLoop = MenuBarLoop(controller: controller, render: statusItem.render, schedule: ticker.schedule)
+    focusMusicLoop = FocusMusicLoop(controller: controller, player: LoopingAudioPlayer())
     NSApp.mainMenu = MainMenu.make(openSettings: #selector(openSettings), target: self)
 
     observeSystemClockEvents()
     menuBarLoop?.start()
+    focusMusicLoop?.start()
     requestNotificationPermissionIfUndetermined(controller)
     handoffObserver = Handoff.receive { [weak self] urls in
       urls.isEmpty ? self?.openMainWindow() : self?.handle(urls)
@@ -98,6 +102,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSWorkspace.shared.open(url)
       },
       revealInFinder: { NSWorkspace.shared.activateFileViewerSelecting([$0]) },
+      chooseAudioFile: {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.audio]
+        panel.allowsMultipleSelection = false
+        panel.message = "Choose music to play during focus blocks"
+        return panel.runModal() == .OK ? panel.url : nil
+      },
       isLaunchAtLoginEnabled: { LaunchAtLogin.isEnabled },
       setLaunchAtLogin: { LaunchAtLogin.setEnabled($0) })
   }

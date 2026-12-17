@@ -7,6 +7,7 @@ package struct ShellActions {
   var quit: () -> Void
   var openNotificationSettings: () -> Void
   var revealInFinder: (URL) -> Void
+  var chooseAudioFile: () -> URL?
   var isLaunchAtLoginEnabled: () -> Bool
   var setLaunchAtLogin: (Bool) -> Void
 
@@ -16,6 +17,7 @@ package struct ShellActions {
     quit: {},
     openNotificationSettings: {},
     revealInFinder: { _ in },
+    chooseAudioFile: { nil },
     isLaunchAtLoginEnabled: { false },
     setLaunchAtLogin: { _ in })
 }

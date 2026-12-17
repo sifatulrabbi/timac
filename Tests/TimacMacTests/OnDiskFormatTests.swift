@@ -153,6 +153,7 @@ struct OnDiskFormatTests {
   @Test func settings() throws {
     let fixture = #"""
       {
+        "focusMusic": {"playsDuringFocus": true},
         "menuBar": {"showsBlockName": true, "showsSeconds": false},
         "pomodoro": {"focus": 3000, "longBreak": 1200, "roundsBeforeLongBreak": 3, "shortBreak": 420}
       }
@@ -163,6 +164,27 @@ struct OnDiskFormatTests {
     #expect(settings == Settings(
       menuBar: MenuBarSettings(showsSeconds: false, showsBlockName: true),
       pomodoro: PomodoroConfig(focus: 3_000, shortBreak: 420, longBreak: 1_200, roundsBeforeLongBreak: 3)))
+  }
+
+  @Test func settingsWithFocusMusic() throws {
+    let fixture = #"""
+      {
+        "focusMusic": {"playsDuringFocus": false, "track": "file:///Users/someone/Music/lofi%20mix.m4a"},
+        "menuBar": {"showsBlockName": false, "showsSeconds": true},
+        "pomodoro": {"focus": 1500, "longBreak": 900, "roundsBeforeLongBreak": 4, "shortBreak": 300}
+      }
+      """#
+
+    let settings = try decodeAndReencode(Settings.self, fixture)
+
+    #expect(settings.focusMusic == FocusMusicSettings(
+      track: URL(filePath: "/Users/someone/Music/lofi mix.m4a"), playsDuringFocus: false))
+  }
+
+  @Test func settingsWrittenBeforeFocusMusicPlayDuringFocusOnceATrackIsChosen() throws {
+    let settings = try TimacJSON.decoder().decode(Settings.self, from: Data(#"{"menuBar": {}}"#.utf8))
+
+    #expect(settings.focusMusic == FocusMusicSettings(track: nil, playsDuringFocus: true))
   }
 
   @Test func routineHistoryLine() throws {
