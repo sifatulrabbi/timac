@@ -94,7 +94,27 @@ enum Scenarios {
       fixture.controller.updateRoutine(routine)
       return .routine(routine.id)
     },
+    popover("popover-focus-music") { fixture in
+      fixture.chooseMusic()
+      fixture.controller.startFocusBlock(duration: 50 * 60, name: "Write")
+      fixture.advance(by: 12 * 60)
+    },
+    popover("popover-routine-focus-music") { fixture in
+      fixture.chooseMusic()
+      fixture.controller.startRoutine(Routine.deepWorkDay())
+      fixture.advance(by: 12 * 60)
+    },
+    popover("popover-focus-music-silenced") { fixture in
+      fixture.chooseMusic()
+      fixture.controller.startFocusBlock(duration: 50 * 60, name: "Write")
+      fixture.advance(by: 12 * 60)
+      fixture.controller.setMusicSilenced(true)
+    },
     window("window-pomodoro") { _ in .pomodoro },
+    window("window-general-music") { fixture in
+      fixture.chooseMusic()
+      return .general
+    },
     window("window-general") { _ in .general },
     window("window-general-denied", authorization: .denied) { _ in .general },
     Scenario(name: "menubar-glyphs", surface: .glyphs) { AnyView(GlyphSheet()) },

@@ -85,6 +85,12 @@ struct Fixture {
       chime: SilentChime())
   }
 
+  func chooseMusic() {
+    var settings = controller.settings
+    settings.focusMusic.track = URL(filePath: "/System/Library/Sounds/Glass.aiff")
+    controller.updateSettings(settings)
+  }
+
   func advance(by seconds: TimeInterval) {
     let target = clock.current + seconds
     while clock.current < target {

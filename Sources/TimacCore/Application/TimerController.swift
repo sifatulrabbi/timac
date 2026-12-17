@@ -8,6 +8,7 @@ public final class TimerController {
   public private(set) var settings: Settings
   public private(set) var notificationAuthorization: NotificationAuthorization = .notDetermined
   public private(set) var lastFinished: SessionSummary?
+  public private(set) var isMusicSilenced = false
   private var session: Session?
   private var now: Date
   private var focusLoggedToday: [String: TimeInterval] = [:]
@@ -75,6 +76,14 @@ public final class TimerController {
 
   public var menuBar: MenuBarContent {
     MenuBarContent(snapshot: snapshot, settings: settings.menuBar)
+  }
+
+  public var focusMusic: FocusMusic? {
+    FocusMusic.during(snapshot, settings: settings.focusMusic, isSilenced: isMusicSilenced)
+  }
+
+  public func setMusicSilenced(_ silenced: Bool) {
+    isMusicSilenced = silenced
   }
 
   public var todayFocus: TimeInterval {
@@ -201,6 +210,7 @@ public final class TimerController {
       log(replaced.stop(at: now))
     }
     lastFinished = nil
+    isMusicSilenced = false
     commit(started, [], chimesOnBoundary: false)
     return true
   }
