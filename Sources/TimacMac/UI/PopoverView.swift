@@ -11,6 +11,10 @@ enum PopoverFocus: Hashable {
 }
 
 package struct PopoverView: View {
+  static let width: CGFloat = 340
+  static let horizontalPadding: CGFloat = 18
+  static let contentWidth = width - 2 * horizontalPadding
+
   let controller: TimerController
   let notices: DataFileNotices
   let actions: ShellActions
@@ -40,10 +44,10 @@ package struct PopoverView: View {
       Footer(controller: controller, actions: actions)
         .padding(.top, 16)
     }
-    .padding(.horizontal, 18)
+    .padding(.horizontal, Self.horizontalPadding)
     .padding(.top, 16)
     .padding(.bottom, 12)
-    .frame(width: 340)
+    .frame(width: Self.width)
     .tint(Theme.lamp)
     .defaultFocus($focus, PopoverFocus.target(for: controller.snapshot?.status))
     .onChange(of: controller.snapshot?.status) { _, status in
@@ -297,7 +301,7 @@ private struct CountdownDetails: View {
   }
 }
 
-private struct SessionControls: View {
+struct SessionControls: View {
   let controller: TimerController
   let snapshot: SessionSnapshot
 
@@ -307,12 +311,13 @@ private struct SessionControls: View {
     HStack(spacing: 6) {
       primary
       if snapshot.countdown != nil {
-        HStack(spacing: 2) {
-          adjust("−1m", by: -60)
-          adjust("+1m", by: 60)
-          adjust("+5m", by: 300)
+        if snapshot.status != .awaitingUser {
+          HStack(spacing: 2) {
+            adjust("−1m", by: -60)
+            adjust("+1m", by: 60)
+            adjust("+5m", by: 300)
+          }
         }
-        .padding(.leading, 4)
       } else {
         Button("Lap") { controller.lap() }
           .buttonStyle(QuietButtonStyle())
@@ -343,7 +348,6 @@ private struct SessionControls: View {
   private func adjust(_ title: String, by seconds: TimeInterval) -> some View {
     Button(title) { controller.addTime(seconds) }
       .buttonStyle(QuietButtonStyle())
-      .disabled(snapshot.status == .awaitingUser)
       .accessibilityLabel(seconds < 0 ? "Remove \(Int(-seconds / 60)) minute" : "Add \(Int(seconds / 60)) minutes")
   }
 
@@ -367,10 +371,10 @@ struct PrimaryButtonStyle: ButtonStyle {
     configuration.label
       .font(.system(size: 13, weight: .semibold))
       .lineLimit(1)
-      .fixedSize()
+      .truncationMode(.tail)
       .foregroundStyle(kind.map(Theme.onFill) ?? Color(nsColor: .windowBackgroundColor))
       .padding(.horizontal, 16)
-      .frame(minWidth: 84, minHeight: 28)
+      .frame(minWidth: 78, minHeight: 28)
       .background(kind.map(Theme.fill) ?? Color.primary, in: Capsule())
       .opacity(configuration.isPressed ? 0.75 : isEnabled ? 1 : 0.4)
       .contentShape(Capsule())
